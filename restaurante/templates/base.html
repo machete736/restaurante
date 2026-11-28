@@ -155,6 +155,7 @@
         {% if 'Caja' in roles %}
         <a class="nav-link {% if url == 'caja' or url == 'cobrar' or url == 'recibo' or url == 'cerrar_turno' or url == 'corte' %}active{% endif %}" href="{% url 'caja' %}" title="Caja"><i class="bi bi-cash-coin"></i><span class="etiqueta">Caja</span></a>
         <a class="nav-link {% if url == 'egresos' %}active{% endif %}" href="{% url 'egresos' %}" title="Egresos"><i class="bi bi-wallet2"></i><span class="etiqueta">Egresos</span></a>
+        {% if plan_suc.inventario %}<a class="nav-link {% if url == 'inventario' or url == 'insumo_nuevo' or url == 'insumo_editar' or url == 'kardex' %}active{% endif %}" href="{% url 'inventario' %}" title="Inventario"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario</span></a>{% endif %}
         {% endif %}
         {% if 'Administrador' in roles %}
         <div class="seccion">Administración</div>

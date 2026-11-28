@@ -10,8 +10,14 @@ from .comun import guardar, solo_admin
 
 @solo_admin
 def platos(request):
+    categorias = list(Categoria.objects.prefetch_related('platos__receta__insumo'))
+    for c in categorias:
+        for p in c.platos.all():  # costo de la receta (inventario) sin una consulta por plato
+            lineas = p.receta.all()
+            p.costo_receta = sum((x.costo for x in lineas), 0) if lineas else None
+            p.margen_pct = round((p.precio - p.costo_receta) / p.precio * 100) if p.costo_receta is not None and p.precio else None
     return render(request, 'restaurante/carta/platos.html', {
-        'categorias': Categoria.objects.prefetch_related('platos'),
+        'categorias': categorias,
         'categoria_form': CategoriaForm(),
     })
 

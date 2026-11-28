@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block titulo %}Kárdex {{ insumo.nombre }}{% endblock %}
+{% block titulo_barra %}Inventario{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <a href="{% url 'inventario' %}" class="btn btn-light btn-sm" aria-label="Volver al inventario"><i class="bi bi-arrow-left"></i></a>
+  <div class="me-auto"><h1>{{ insumo.nombre }}</h1><p>Kárdex de esta sucursal · costo {{ conf.moneda }} {{ insumo.costo|floatformat:2 }}/{{ insumo.unidad }}</p></div>
+  <div class="text-end"><div class="small text-secondary">Stock actual</div><div class="fs-3 fw-bold">{{ ex.cantidad|default:0|floatformat:"-3" }} {{ insumo.unidad }}</div></div>
+</div>
+{% if platos %}<div class="small mb-3">Se usa en: {% for r in platos %}<a href="{% url 'receta' r.plato.pk %}" class="badge text-bg-light border text-decoration-none">{{ r.plato.nombre }} · {{ r.cantidad|floatformat:"-3" }} {{ insumo.unidad }}</a> {% endfor %}</div>{% endif %}
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th><th class="text-end">Cantidad</th><th class="text-end">Saldo</th><th>Usuario</th></tr></thead>
+    <tbody>
+    {% for m in movimientos %}
+    <tr>
+      <td class="text-nowrap small">{{ m.creado|date:"d/m/Y H:i" }}</td>
+      <td>{{ m.get_tipo_display }}</td>
+      <td class="small">{% if m.pago %}<a href="{% url 'recibo' m.pago.pk %}">{{ m.nota }}</a>{% else %}{{ m.nota }}{% endif %}{% if m.costo_unitario is not None %} · {{ conf.moneda }} {{ m.costo_unitario|floatformat:2 }}/{{ insumo.unidad }}{% endif %}</td>
+      <td class="text-end fw-semibold {% if m.cantidad < 0 %}text-danger{% else %}text-success{% endif %}">{% if m.cantidad > 0 %}+{% endif %}{{ m.cantidad|floatformat:"-3" }}</td>
+      <td class="text-end">{{ m.saldo|floatformat:"-3" }}</td>
+      <td class="small">{{ m.usuario.first_name|default:m.usuario.username|default:"—" }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="6" class="text-secondary p-3">Sin movimientos.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

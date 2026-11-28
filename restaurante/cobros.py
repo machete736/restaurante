@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Pago, Pedido, PedidoItem, Plato
+from .stock import descontar_venta
 
 Item = PedidoItem.Estado
 
@@ -44,6 +45,7 @@ def cobrar_pedido(pedido_pk, item_ids, metodo, costo_envio, recibido, liberar, u
         sin_mesa = pedido.tipo != Pedido.Tipo.MESA
         if (sin_mesa or liberar) and not pedido.items.filter(pago__isnull=True).exists():
             Pedido.objects.filter(pk=pedido.pk).update(estado=Pedido.Estado.PAGADO, cerrado_en=ahora, actualizado=ahora)
+        descontar_venta(pago)
     return pago
 
 
@@ -64,4 +66,5 @@ def vender(lineas, metodo, recibido, cliente, a_cocina, usuario, turno):
                        estado=Item.EN_COCINA if a_cocina else Item.ENTREGADO, enviado_en=ahora if a_cocina else None)
             for p, c, precio in lineas
         ])
+        descontar_venta(pago)
     return pago

@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block titulo %}{% if obj %}Editar insumo{% else %}Nuevo insumo{% endif %}{% endblock %}
+{% block titulo_barra %}Inventario{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-5">
+    <div class="encabezado d-flex align-items-center gap-2 mb-4">
+      <a href="{% url 'inventario' %}" class="btn btn-light btn-sm" aria-label="Volver al inventario"><i class="bi bi-arrow-left"></i></a>
+      <h1>{% if obj %}{{ obj.nombre }}{% else %}Nuevo insumo{% endif %}</h1>
+    </div>
+    <form method="post" class="card p-3 p-md-4" novalidate>
+      {% csrf_token %}
+      {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      {% include '_campo.html' with campo=form.nombre %}
+      <div class="row">
+        <div class="col-6">{% include '_campo.html' with campo=form.unidad %}</div>
+        <div class="col-6">{% include '_campo.html' with campo=form.costo prefijo=conf.moneda %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.minimo %}
+      {% include '_campo.html' with campo=form.activo %}
+      <div class="small text-secondary mb-3"><i class="bi bi-info-circle"></i> El stock inicial se carga con una <strong>compra</strong> o un <strong>conteo físico</strong> en la pantalla de inventario.
+        Productos que se venden tal cual (gaseosas, cervezas) también son insumos en "unidades".</div>
+      <div class="d-flex gap-2 justify-content-between">
+        {% if obj %}<button form="desactivar" class="btn btn-outline-danger"><i class="bi bi-archive"></i> Dejar de usar</button>{% else %}<span></span>{% endif %}
+        <div class="d-flex gap-2">
+          <a href="{% url 'inventario' %}" class="btn btn-light">Cancelar</a>
+          <button class="btn btn-primary px-4" type="submit"><i class="bi bi-check-lg"></i> Guardar</button>
+        </div>
+      </div>
+    </form>
+    {% if obj %}<form method="post" action="{% url 'insumo_desactivar' obj.pk %}" id="desactivar" onsubmit="return confirm('¿Dejar de usar {{ obj.nombre|escapejs }}? Su historial se conserva.')">{% csrf_token %}</form>{% endif %}
+  </div>
+</div>
+{% endblock %}

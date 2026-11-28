@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, plataforma, qr, reportes, reservas, usuarios, venta
+from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, inventario, mesas, pedidos, plataforma, qr, reportes, reservas, usuarios, venta
 
 urlpatterns = [
     path('', comun.inicio, name='inicio'),
@@ -62,6 +62,14 @@ urlpatterns = [
     path('caja/corte/<int:pk>/', caja.corte, name='corte'),
     path('caja/egresos/', egresos.egresos, name='egresos'),
     path('caja/egresos/<int:pk>/borrar/', egresos.egreso_borrar, name='egreso_borrar'),
+
+    # Inventario y recetas
+    path('inventario/', inventario.inventario, name='inventario'),
+    path('inventario/insumos/nuevo/', inventario.insumo_form, name='insumo_nuevo'),
+    path('inventario/insumos/<int:pk>/', inventario.insumo_form, name='insumo_editar'),
+    path('inventario/insumos/<int:pk>/kardex/', inventario.kardex, name='kardex'),
+    path('inventario/insumos/<int:pk>/desactivar/', inventario.insumo_desactivar, name='insumo_desactivar'),
+    path('gestion/platos/<int:plato_pk>/receta/', inventario.receta, name='receta'),
 
     # Administración
     path('reportes/', reportes.reportes, name='reportes'),

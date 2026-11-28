@@ -42,6 +42,12 @@ class Plato(models.Model):
     def __str__(self):
         return self.nombre
 
+    @property
+    def costo(self):
+        """Costo de la receta con el último costo de cada insumo (None si no tiene receta)."""
+        lineas = list(self.receta.select_related('insumo'))
+        return sum((x.costo for x in lineas), 0) if lineas else None
+
     def save(self, *args, **kwargs):
         if self.imagen and not self.imagen._committed:  # foto recién subida
             self.imagen = reducir_imagen(self.imagen)

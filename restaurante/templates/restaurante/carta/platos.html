@@ -45,6 +45,13 @@
             <span class="fw-semibold lh-sm">{{ p.nombre }}</span>
             <span class="precio fw-semibold">{{ conf.moneda }} {{ p.precio|floatformat:2 }}</span>
           </div>
+          {% if plan_suc.inventario %}
+          <a href="{% url 'receta' p.pk %}" class="small text-decoration-none d-flex justify-content-between align-items-center rounded-2 px-2 py-1" style="background: var(--marca-suave)">
+            {% if p.costo_receta is not None %}<span class="text-body">Costo {{ conf.moneda }} {{ p.costo_receta|floatformat:2 }}</span>
+            <span class="fw-semibold {% if p.margen_pct < 30 %}text-danger{% else %}text-success{% endif %}">margen {{ p.margen_pct }}%</span>
+            {% else %}<span class="text-secondary"><i class="bi bi-journal-plus"></i> Agregar receta</span><i class="bi bi-chevron-right text-secondary"></i>{% endif %}
+          </a>
+          {% endif %}
           <div class="d-flex align-items-center justify-content-between mt-auto">
             <form method="post" action="{% url 'plato_disponible' p.pk %}" class="form-check form-switch m-0">
               {% csrf_token %}

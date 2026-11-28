@@ -2,6 +2,7 @@
 from .caja import Egreso, Turno
 from .carta import Categoria, Plato
 from .configuracion import Configuracion
+from .inventario import Existencia, Insumo, Movimiento, RecetaLinea
 from .mesas import Mesa
 from .pedidos import MetodoPago, Pago, Pedido, PedidoItem, coordenadas, total_de
 from .qr import CobroQR, CorreoLeido, CuentaCorreo
@@ -10,6 +11,6 @@ from .saas import Empresa, Perfil, Plan, Sucursal, sucursales_de
 from .validadores import MAX_IMAGEN_MB, reducir_imagen, solo_letras, solo_telefono, validar_tamano
 
 __all__ = [
-    'Categoria', 'CobroQR', 'CorreoLeido', 'CuentaCorreo', 'Configuracion', 'Egreso', 'Empresa', 'Perfil', 'Plan', 'Sucursal', 'sucursales_de', 'MAX_IMAGEN_MB', 'Mesa', 'MetodoPago', 'Pago', 'Pedido', 'PedidoItem', 'Plato', 'Reserva', 'coordenadas',
+    'Categoria', 'CobroQR', 'Existencia', 'Insumo', 'Movimiento', 'RecetaLinea', 'CorreoLeido', 'CuentaCorreo', 'Configuracion', 'Egreso', 'Empresa', 'Perfil', 'Plan', 'Sucursal', 'sucursales_de', 'MAX_IMAGEN_MB', 'Mesa', 'MetodoPago', 'Pago', 'Pedido', 'PedidoItem', 'Plato', 'Reserva', 'coordenadas',
     'Turno', 'reducir_imagen', 'solo_letras', 'solo_telefono', 'total_de', 'validar_tamano',
 ]

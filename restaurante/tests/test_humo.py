@@ -34,6 +34,7 @@ class HumoTests(Base):
                    'quitar_item': self.item.pk, 'cambiar_cantidad': self.item.pk},
             'mesa_id': self.mesa.pk,
             'empresa_pk': self.empresa.pk,
+            'plato_pk': self.lomo.pk,
         }
 
     def urls(self):

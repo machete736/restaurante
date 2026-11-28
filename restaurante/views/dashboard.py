@@ -6,7 +6,7 @@ from django.db.models import F, Min, Q, Sum
 from django.shortcuts import render
 from django.utils import timezone
 
-from ..models import Configuracion, Egreso, Mesa, Pago, Pedido, PedidoItem, Reserva, Turno
+from ..models import Configuracion, Egreso, Existencia, Mesa, Pago, Pedido, PedidoItem, Reserva, Turno
 from .comun import ABIERTO, ANULADO, Item, solo_admin
 from .reportes import barras
 
@@ -71,7 +71,11 @@ def dashboard(request):
     for p in entregas:
         etapas[p.etapa] += 1
 
+    stock_bajo = 0
+    if request.sucursal.plan.inventario:  # insumos activos en o bajo su mínimo
+        stock_bajo = Existencia.objects.filter(insumo__activo=True, cantidad__lte=F('minimo')).count()
     return render(request, 'restaurante/dashboard/dashboard.html', {
+        'stock_bajo': stock_bajo,
         'saludo': 'Buenos días' if ahora.hour < 12 else 'Buenas tardes' if ahora.hour < 19 else 'Buenas noches',
         'ventas_hoy': ventas_hoy, 'variacion': variacion(ventas_hoy, ayer_a_esta_hora), 'ayer_a_esta_hora': ayer_a_esta_hora,
         'cobros_hoy': len(de_hoy), 'ticket_promedio': ventas_hoy / len(de_hoy) if de_hoy else 0,

@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block titulo %}Inventario{% endblock %}
+{% block titulo_barra %}Inventario{% endblock %}
+{% block estilos %}
+<style>
+  .kpi .valor { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .insumo { display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; align-items: center; padding: .75rem 1rem; border-bottom: 1px solid var(--borde); }
+  .insumo:last-child { border-bottom: 0; }
+  .insumo .stock { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .medidor { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #f1f3f5; overflow: hidden; }
+  .medidor span { display: block; height: 100%; border-radius: 3px; }
+  .est-ok { background: #2f9e44; } .est-bajo { background: #f08c00; } .est-agotado { background: #e03131; }
+  .chip-est { font-size: .72rem; border-radius: 1rem; padding: .1rem .5rem; color: #fff; }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1>Inventario</h1><p>Stock de insumos de esta sucursal. Las ventas descuentan solas según la receta de cada plato.</p></div>
+  {% if 'Administrador' in roles %}<a href="{% url 'insumo_nuevo' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo insumo</a>{% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card kpi p-3"><div class="small text-secondary">Insumos</div><div class="valor">{{ insumos|length }}</div></div></div>
+  <div class="col-6 col-xl-3"><a href="?ver=bajo" class="card kpi p-3 text-decoration-none text-body"><div class="small text-secondary">Stock bajo</div><div class="valor {% if n_bajo %}text-warning{% endif %}">{{ n_bajo }}</div></a></div>
+  <div class="col-6 col-xl-3"><a href="?ver=agotado" class="card kpi p-3 text-decoration-none text-body"><div class="small text-secondary">Agotados</div><div class="valor {% if n_agotado %}text-danger{% endif %}">{{ n_agotado }}</div></a></div>
+  <div class="col-6 col-xl-3"><div class="card kpi p-3"><div class="small text-secondary">Valor del inventario</div><div class="valor">{{ conf.moneda }} {{ valor|floatformat:2 }}</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="d-flex flex-wrap gap-2 p-3 border-bottom">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar">
+          <a href="?" class="btn {% if not ver %}btn-dark{% else %}btn-outline-dark{% endif %}">Todos</a>
+          <a href="?ver=bajo" class="btn {% if ver == 'bajo' %}btn-dark{% else %}btn-outline-dark{% endif %}">Stock bajo</a>
+          <a href="?ver=agotado" class="btn {% if ver == 'agotado' %}btn-dark{% else %}btn-outline-dark{% endif %}">Agotados</a>
+        </div>
+        <input type="search" id="buscar" class="form-control form-control-sm ms-auto" style="max-width: 14rem" placeholder="Buscar insumo..." aria-label="Buscar insumo">
+      </div>
+      {% for i in insumos %}
+      <div class="insumo item" data-buscar="{{ i.nombre|lower }}">
+        <div style="min-width:0">
+          <div class="fw-semibold text-truncate">{{ i.nombre }}
+            <span class="chip-est est-{{ i.ex.estado }}">{% if i.ex.estado == 'ok' %}OK{% elif i.ex.estado == 'bajo' %}Bajo{% else %}Agotado{% endif %}</span></div>
+          <div class="small text-secondary">mín. {{ i.ex.minimo|floatformat:"-3" }} {{ i.unidad }} · {{ conf.moneda }} {{ i.costo|floatformat:2 }}/{{ i.unidad }}
+            · <a href="{% url 'kardex' i.pk %}">kárdex</a>{% if 'Administrador' in roles %} · <a href="{% url 'insumo_editar' i.pk %}">editar</a>{% endif %}
+            · <a href="?tipo=compra&insumo={{ i.pk }}#movimiento">+ entrada</a></div>
+        </div>
+        <div class="stock {% if i.ex.cantidad < 0 %}text-danger{% endif %}">{{ i.ex.cantidad|floatformat:"-3" }} <span class="small fw-normal text-secondary">{{ i.unidad }}</span></div>
+        <div class="medidor" aria-hidden="true"><span class="est-{{ i.ex.estado }}" style="width: {% if i.ex.estado == 'agotado' %}4{% elif i.ex.estado == 'bajo' %}25{% else %}100{% endif %}%"></span></div>
+      </div>
+      {% empty %}
+      <div class="p-4 text-center text-secondary">
+        {% if ver %}Nada en este filtro. 🎉{% else %}<i class="bi bi-box-seam fs-2 d-block mb-2"></i>Aún no hay insumos.{% if 'Administrador' in roles %} <a href="{% url 'insumo_nuevo' %}">Crea el primero</a> y luego arma la receta de cada plato en <a href="{% url 'platos_gestion' %}">Platos y carta</a>.{% endif %}{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-5 d-flex flex-column gap-3">
+    <form method="post" class="card p-3" id="movimiento" novalidate>
+      {% csrf_token %}
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-arrow-left-right"></i> Registrar movimiento</h2>
+      {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+      {% include '_campo.html' with campo=form.tipo %}
+      {% include '_campo.html' with campo=form.insumo %}
+      <div class="row">
+        <div class="col-6">{% include '_campo.html' with campo=form.cantidad %}</div>
+        <div class="col-6" id="campo-costo">{% include '_campo.html' with campo=form.costo_unitario prefijo=conf.moneda %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.nota %}
+      <button class="btn btn-primary w-100"><i class="bi bi-check-lg"></i> Registrar</button>
+    </form>
+    <div class="card p-3">
+      <h2 class="h6 fw-bold mb-2">Últimos movimientos</h2>
+      {% for m in ultimos %}
+      <div class="d-flex gap-2 small py-1 {% if not forloop.last %}border-bottom{% endif %}">
+        <span class="text-nowrap text-secondary">{{ m.creado|date:"d/m H:i" }}</span>
+        <span class="me-auto text-truncate">{{ m.insumo.nombre }} · {{ m.get_tipo_display }}{% if m.nota %} · <em>{{ m.nota }}</em>{% endif %}</span>
+        <span class="fw-semibold text-nowrap {% if m.cantidad < 0 %}text-danger{% else %}text-success{% endif %}">{% if m.cantidad > 0 %}+{% endif %}{{ m.cantidad|floatformat:"-3" }} {{ m.insumo.unidad }}</span>
+      </div>
+      {% empty %}<div class="small text-secondary">Sin movimientos todavía.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('buscar').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.item').forEach(el => el.hidden = q && !el.dataset.buscar.includes(q));
+  });
+  const tipo = document.getElementById('id_tipo'), costo = document.getElementById('campo-costo');
+  const ver = () => costo.classList.toggle('d-none', tipo.value !== 'compra');
+  tipo.addEventListener('change', ver); ver();
+</script>
+{% endblock %}

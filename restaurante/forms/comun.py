@@ -24,6 +24,7 @@ class Estilo:
                 campo.queryset = qs & qs.model._default_manager.all()
             w = campo.widget
             if isinstance(campo, forms.DecimalField):
+                campo.localize = True  # acepta "0,5" además de "0.5" (en Bolivia se escribe con coma)
                 campo.widget = w = forms.TextInput()
                 w.attrs.update({'inputmode': 'decimal', 'data-solo': 'decimal', 'autocomplete': 'off'})
             elif isinstance(campo, forms.IntegerField):

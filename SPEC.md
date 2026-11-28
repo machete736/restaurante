@@ -99,7 +99,13 @@
     cobros del mismo monto decide el código de la glosa o la cajera elige. Siempre se puede confirmar a mano o
     cancelar. "Guardar y ver últimos correos" muestra cómo se lee cada correo (para conocer el formato del banco).
     Lógica de cobro común en `cobros.py`; lectura y emparejamiento en `pagos_qr.py`.
-44. Pendiente: inventario y recetas (fase 4), facturación SIN vía un facturador autorizado, solo plan Avanzado (fase 5).
+44. **Inventario y recetas** (planes con `inventario`): insumos y recetas son de la empresa; el stock (con su mínimo)
+    y el kárdex son de cada sucursal. Compras (actualizan el costo), mermas y conteo físico (ajuste a lo contado).
+    **Las ventas descuentan al registrarse el cobro** (`cobros.py` → `stock.descontar_venta`), por cualquier camino:
+    caja, venta rápida o QR. El stock puede quedar negativo (no se frena la venta; el conteo lo corrige). Cada plato
+    muestra costo y margen; el dashboard avisa los insumos en o bajo su mínimo. La cajera registra movimientos; crear
+    insumos y recetas es del administrador. Los decimales aceptan coma ("0,5").
+45. Pendiente: facturación SIN vía un facturador autorizado, solo plan Avanzado (fase 5).
 6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
 7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).
 
