@@ -83,8 +83,15 @@
     inventario, reportes avanzados), Avanzado 250 Bs (ilimitado + facturación). El plan es **por sucursal**; el dueño
     del SaaS lo sube o baja. Al bajar no se borra nada. El límite cuenta usuarios activos (sin el dueño).
     Crear/editar usuarios: el dueño del SaaS siempre; el administrador si el plan lo incluye o si se lo habilitan.
-41. Pendiente: qué pantallas oculta cada plan (fase 2), pagos QR leyendo el Gmail de cada sucursal (fase 3),
-    inventario y recetas (fase 4), facturación SIN vía un facturador autorizado, solo plan Avanzado (fase 5).
+41. **Qué incluye cada plan** (`@requiere('mesas')` en las vistas, menú y dashboard según `plan_suc`): sin "mesas" no hay
+    salón, mesas del salón, delivery/para llevar, reservas ni pantalla de cocina (403 "no incluido en tu plan").
+    Reportes básicos: ventas, método de pago, más vendidos y egresos; los avanzados suman horas pico, por mesero,
+    cajero, tipo y categoría, y exportar a Excel. Al bajar de plan lo que quedó abierto se puede seguir cobrando.
+42. **Venta rápida** (todos los planes, rol Caja): tocar productos → cobrar → recibo, en una pantalla. Crea un pedido
+    tipo "Venta rápida" ya cerrado con un solo cobro; opcional "enviar a cocina" (si el plan tiene cocina); sin
+    cocina no imprime comanda. En el plan Emprendedor la cajera entra directo aquí.
+43. Pendiente: pagos QR leyendo el Gmail de cada sucursal (fase 3), inventario y recetas (fase 4), facturación SIN
+    vía un facturador autorizado, solo plan Avanzado (fase 5).
 6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
 7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).
 

@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..models import Pedido, PedidoItem
-from .comun import ANULADO, COCINA, Item, rol
+from .comun import ANULADO, COCINA, Item, requiere, rol
 
 EN_COCINA = PedidoItem.objects.filter(estado=Item.EN_COCINA).exclude(pedido__estado=ANULADO)
 
@@ -18,6 +18,7 @@ def ultima_llegada():
 
 
 @rol(COCINA)
+@requiere('mesas')
 def cocina(request):
     pedidos = list(
         Pedido.objects.exclude(estado=ANULADO).filter(items__estado=Item.EN_COCINA)
@@ -38,12 +39,14 @@ def cocina(request):
 
 
 @rol(COCINA)
+@requiere('mesas')
 def estado(request):
     return JsonResponse({'marca': ultima_llegada(), 'pendientes': EN_COCINA.count()})
 
 
 @rol(COCINA)
 @require_POST
+@requiere('mesas')
 def marcar_listo(request, pk):
     # Solo los ítems que cocina tenía en pantalla: lo que llegó después sigue pendiente.
     ids = [int(i) for i in request.POST.getlist('items') if i.isdigit()]

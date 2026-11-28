@@ -15,14 +15,14 @@
     <h1>Reportes</h1>
     <p>Del {{ desde|date:"j \d\e F" }} al {{ hasta|date:"j \d\e F \d\e Y" }}</p>
   </div>
-  <div class="dropdown no-imprimir">
+  {% if avanzado %}<div class="dropdown no-imprimir">
     <button class="btn btn-light border dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</button>
     <ul class="dropdown-menu dropdown-menu-end">
       <li><a class="dropdown-item" href="?{{ consulta }}&exportar=ventas">Ventas (cada cobro)</a></li>
       <li><a class="dropdown-item" href="?{{ consulta }}&exportar=platos">Platos vendidos</a></li>
       <li><a class="dropdown-item" href="?{{ consulta }}&exportar=egresos">Egresos</a></li>
     </ul>
-  </div>
+  </div>{% endif %}
   <button class="btn btn-light border no-imprimir" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
 </div>
 
@@ -48,21 +48,29 @@
 </div>
 
 <div class="row g-3 mb-3">
-  <div class="col-lg-8"><div class="card p-3 h-100">
+  <div class="{% if avanzado %}col-lg-8{% else %}col-12{% endif %}"><div class="card p-3 h-100">
     <h2 class="h6 mb-3">Ventas {% if por_dia %}por día{% else %}por mes{% endif %}</h2>
     {% include '_columnas.html' with filas=tiempo titulo="Ventas en el tiempo" %}
   </div></div>
-  <div class="col-lg-4"><div class="card p-3 h-100">
+  {% if avanzado %}<div class="col-lg-4"><div class="card p-3 h-100">
     <h2 class="h6 mb-3">Horas pico</h2>
     {% include '_columnas.html' with filas=horas titulo="Ventas por hora" %}
-  </div></div>
+  </div></div>{% endif %}
 </div>
 
 <div class="row g-3 mb-3">
   <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por método de pago</h2>{% include '_barras.html' with filas=por_metodo dinero=True %}</div></div>
+  {% if avanzado %}
   <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por tipo de pedido</h2>{% include '_barras.html' with filas=por_tipo dinero=True %}</div></div>
   <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por mesero</h2>{% include '_barras.html' with filas=por_mesero dinero=True %}</div></div>
   <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por cajero</h2>{% include '_barras.html' with filas=por_cajero dinero=True %}</div></div>
+  {% else %}
+  <div class="col-md-6 col-xl-9 no-imprimir"><div class="card p-3 h-100 d-flex flex-row align-items-center gap-3" style="background: color-mix(in srgb, var(--marca) 7%, var(--bs-body-bg))">
+    <i class="bi bi-lock fs-2 text-marca"></i>
+    <div><div class="fw-semibold">Más reportes con el plan Estándar o Avanzado</div>
+      <div class="small text-secondary">Horas pico, ventas por mesero, cajero, tipo de pedido y categoría, y exportación a Excel.</div></div>
+  </div></div>
+  {% endif %}
 </div>
 
 <div class="row g-3">
@@ -80,7 +88,7 @@
     {% endif %}
   </div></div>
   <div class="col-lg-5 d-flex flex-column gap-3">
-    <div class="card p-3"><h2 class="h6 mb-2">Ventas por categoría de la carta</h2>{% include '_barras.html' with filas=por_categoria dinero=True %}</div>
+    {% if avanzado %}<div class="card p-3"><h2 class="h6 mb-2">Ventas por categoría de la carta</h2>{% include '_barras.html' with filas=por_categoria dinero=True %}</div>{% endif %}
     <div class="card p-3"><h2 class="h6 mb-2">Egresos por tipo</h2>{% include '_barras.html' with filas=egresos_cat dinero=True vacio="Sin egresos en este periodo." %}</div>
   </div>
 </div>

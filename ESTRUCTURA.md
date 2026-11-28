@@ -28,6 +28,7 @@ Restautante/
 │   │   ├── entregas.py           Tablero de delivery / para llevar (preparando → listo → en camino → entregado)
 │   │   ├── reservas.py           Agenda de reservas, llegada del cliente
 │   │   ├── caja.py               Cobrar (también por partes), recibo, turnos, corte
+│   │   ├── venta.py              Venta rápida de mostrador (tocar productos → cobrar → recibo)
 │   │   ├── egresos.py            Egresos con filtros y exportación
 │   │   ├── reportes.py           Reportes por periodo + exportar a Excel (CSV)
 │   │   ├── configuracion.py      Pantalla de configuración
@@ -42,6 +43,8 @@ Restautante/
 │   │   ├── _barras.html, _columnas.html, _filtro_fechas.html   Gráficos y filtro de periodo reutilizables
 │   │   └── restaurante/
 │   │       ├── acceso/           elegir_sucursal.html
+│   │       ├── venta/            venta.html (venta rápida)
+│   │       ├── plan_no_incluye.html  Aviso cuando el plan no tiene una función
 │   │       ├── plataforma/       panel.html, form.html, planes.html
 │   │       ├── mesas/            salon.html, gestion.html, form.html, dibujos SVG de mesas
 │   │       ├── pedidos/          detalle.html, nuevo.html, comanda.html, _acciones.html, _item.html, _cliente.html
@@ -58,7 +61,7 @@ Restautante/
 │   ├── static/
 │   │   ├── vendor/               Bootstrap e íconos (copiados: no dependen de internet)
 │   │   └── restaurante/          sonido.js (avisos sonoros)
-│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py, test_humo.py, test_multitenant.py
+│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py, test_humo.py, test_multitenant.py, test_venta_planes.py
 │   ├── migrations/               Historial de cambios de la base de datos (no editar a mano)
 │   ├── fixtures/demo.json        Carta y mesas de ejemplo
 │   ├── admin.py                  "Admin avanzado" de Django

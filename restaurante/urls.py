@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, plataforma, reportes, reservas, usuarios
+from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, plataforma, reportes, reservas, usuarios, venta
 
 urlpatterns = [
     path('', comun.inicio, name='inicio'),
@@ -49,6 +49,7 @@ urlpatterns = [
 
     # Caja
     path('caja/', caja.caja, name='caja'),
+    path('caja/venta/', venta.venta, name='venta'),
     path('caja/<int:pk>/cobrar/', caja.cobrar, name='cobrar'),
     path('caja/<int:pk>/anular/', caja.anular, name='anular'),
     path('caja/recibo/<int:pk>/', caja.recibo, name='recibo'),

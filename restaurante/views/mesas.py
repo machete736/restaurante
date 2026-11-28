@@ -6,7 +6,7 @@ from django.views.decorators.http import require_POST
 
 from ..forms import MesaForm
 from ..models import Mesa, Pago, Pedido
-from .comun import ABIERTO, CAJA, CERRADO, MESERO, Item, guardar, rol, solo_admin
+from .comun import ABIERTO, CAJA, CERRADO, MESERO, Item, guardar, requiere, rol, solo_admin
 from .reservas import proximas_por_mesa
 
 
@@ -18,6 +18,7 @@ def con_conteos(pedidos):
 
 
 @rol(MESERO, CAJA)
+@requiere('mesas')
 def salon(request):
     abiertos = con_conteos(Pedido.objects.filter(estado=ABIERTO, tipo=Pedido.Tipo.MESA)).prefetch_related(
         'items', Prefetch('pagos', queryset=Pago.objects.only('pedido_id', 'monto')),
@@ -39,6 +40,7 @@ def salon(request):
 
 @rol(MESERO, CAJA)
 @require_POST
+@requiere('mesas')
 def abrir_pedido(request, mesa_id):
     mesa = get_object_or_404(Mesa, pk=mesa_id, activa=True)
     # get_or_create + la restricción única evitan dos pedidos si dos meseros tocan a la vez.
@@ -47,11 +49,13 @@ def abrir_pedido(request, mesa_id):
 
 
 @solo_admin
+@requiere('mesas')
 def gestion(request):
     return render(request, 'restaurante/mesas/gestion.html', {'mesas': Mesa.objects.all()})
 
 
 @solo_admin
+@requiere('mesas')
 def formulario(request, pk=None):
     m = get_object_or_404(Mesa, pk=pk) if pk else None
     form = MesaForm(request.POST or None, instance=m)

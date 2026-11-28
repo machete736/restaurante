@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..models import Pedido
-from .comun import ANULADO, CAJA, MESERO, Item, rol
+from .comun import ANULADO, CAJA, MESERO, Item, requiere, rol
 
 COLUMNAS = [
     ('nuevo', 'Nuevos', 'bi-inbox'),
@@ -18,6 +18,7 @@ COLUMNAS = [
 
 
 @rol(MESERO, CAJA)
+@requiere('mesas')
 def tablero(request):
     hoy = timezone.localdate()
     pedidos = (
@@ -38,6 +39,7 @@ def tablero(request):
 
 @rol(MESERO, CAJA)
 @require_POST
+@requiere('mesas')
 def salir(request, pk):
     pedido = get_object_or_404(Pedido, pk=pk, tipo=Pedido.Tipo.DELIVERY, entregado_en__isnull=True)
     pedido.repartidor = request.POST.get('repartidor', '').strip()[:80]
@@ -50,6 +52,7 @@ def salir(request, pk):
 
 @rol(MESERO, CAJA)
 @require_POST
+@requiere('mesas')
 def entregar(request, pk):
     pedido = get_object_or_404(Pedido.objects.prefetch_related('items', 'pagos'), pk=pk, entregado_en__isnull=True)
     pedido.entregado_en = timezone.now()

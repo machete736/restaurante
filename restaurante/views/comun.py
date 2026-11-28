@@ -70,6 +70,35 @@ def solo_admin(vista):
     return envoltura
 
 
+def requiere(funcion):
+    """La pantalla solo existe si el plan de la sucursal la incluye (mesas, inventario, facturacion...).
+    Va debajo de @rol / @solo_admin, que ya exigen una sucursal activa."""
+    def decorador(vista):
+        @wraps(vista)
+        def envoltura(request, *args, **kwargs):
+            if request.sucursal is not None and not getattr(request.sucursal.plan, funcion):
+                return plan_no_incluye(request, funcion)
+            return vista(request, *args, **kwargs)
+        return envoltura
+    return decorador
+
+
+FUNCIONES = {
+    'mesas': 'Mesas, meseros, cocina, delivery y reservas',
+    'inventario': 'Inventario y recetas',
+    'reportes_avanzados': 'Reportes avanzados',
+    'facturacion': 'Facturación electrónica',
+}
+
+
+def plan_no_incluye(request, funcion):
+    from ..models import Plan
+    planes = Plan.objects.filter(**{funcion: True})
+    return render(request, 'restaurante/plan_no_incluye.html', {
+        'funcion': FUNCIONES.get(funcion, funcion), 'plan': request.sucursal.plan, 'planes': planes,
+    }, status=403)
+
+
 def caja_abierta():
     """El turno de caja abierto (hay una sola caja: todos los cajeros cobran en ella)."""
     return Turno.abierta()
@@ -95,6 +124,9 @@ def inicio(request):
     if es_admin(request.user):
         return redirect('dashboard')
     roles = roles_de(request.user)
+    if not request.sucursal.plan.mesas:  # plan sin salón ni cocina: la cajera vende en mostrador
+        return redirect('venta') if CAJA in roles else render(request, 'restaurante/plan_no_incluye.html', {
+            'funcion': FUNCIONES['mesas'], 'plan': request.sucursal.plan, 'planes': []}, status=403)
     for grupo, destino in [(MESERO, 'mesas'), (CAJA, 'caja'), (COCINA, 'cocina')]:
         if grupo in roles:
             return redirect(destino)

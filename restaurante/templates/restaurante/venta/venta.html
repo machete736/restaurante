@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+{% load l10n %}
+{% block titulo %}Venta rápida{% endblock %}
+{% block titulo_barra %}Venta rápida{% endblock %}
+{% block estilos %}
+<style>
+  .productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .75rem; }
+  .producto { border: 0; border-radius: 1rem; overflow: hidden; background: var(--bs-body-bg); box-shadow: 0 1px 3px rgba(0,0,0,.08); text-align: left; padding: 0; position: relative; transition: transform .12s; }
+  .producto:active { transform: scale(.96); }
+  .producto .foto { aspect-ratio: 4 / 3; background: #f1f3f5; display: grid; place-items: center; color: #adb5bd; font-size: 2rem; overflow: hidden; }
+  .producto .foto img { width: 100%; height: 100%; object-fit: cover; }
+  .producto .info { padding: .5rem .65rem .6rem; }
+  .producto .nombre { font-weight: 600; font-size: .9rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .producto .cant { position: absolute; top: .45rem; right: .45rem; background: var(--marca); color: #fff; border-radius: 1rem; min-width: 1.8rem; text-align: center; font-weight: 800; padding: .1rem .45rem; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  .producto.pulso { animation: pulso .35s; }
+  @keyframes pulso { 50% { transform: scale(1.05); } }
+  .cuenta { position: sticky; top: 4.5rem; border: 0; border-radius: 1.25rem; }
+  .linea { display: grid; grid-template-columns: 1fr auto auto; gap: .5rem; align-items: center; padding: .45rem 0; border-bottom: 1px dashed var(--bs-border-color); }
+  .linea .btn { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; }
+  .total-grande { font-size: 2rem; font-weight: 800; }
+  .metodo input { display: none; }
+  .metodo label { cursor: pointer; }
+  .metodo input:checked + label { background: var(--marca); color: #fff; border-color: var(--marca); }
+  .barra-movil { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); background: var(--bs-body-bg); box-shadow: 0 -4px 16px rgba(0,0,0,.08); }
+  @media (min-width: 992px) { .barra-movil { display: none; } }
+  @media (max-width: 991.98px) { main { padding-bottom: 5rem !important; } }
+  @media (prefers-reduced-motion: reduce) { .producto, .producto.pulso { animation: none; transition: none; } }
+</style>
+{% endblock %}
+{% block contenido %}
+{% if not turno %}
+<div class="alert alert-warning d-flex align-items-center gap-2"><i class="bi bi-exclamation-triangle"></i>
+  <span class="me-auto">La caja está cerrada: ábrela para poder vender.</span>
+  <a href="{% url 'caja' %}" class="btn btn-warning btn-sm">Ir a Caja</a></div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-7 col-xl-8">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <input type="search" id="buscar" class="form-control" style="max-width: 18rem" placeholder="Buscar producto..." aria-label="Buscar producto">
+      <div class="d-flex flex-wrap gap-1" role="group" aria-label="Categorías">
+        <button type="button" class="btn btn-sm btn-dark rounded-pill filtro-cat" data-cat="">Todo</button>
+        {% for c, platos in categorias %}{% if platos %}<button type="button" class="btn btn-sm btn-light rounded-pill filtro-cat" data-cat="{{ c.pk }}">{{ c.nombre }}</button>{% endif %}{% endfor %}
+      </div>
+    </div>
+    <div class="productos" id="productos">
+      {% for c, platos in categorias %}{% for p in platos %}
+      <button type="button" class="producto" data-id="{{ p.pk }}" data-cat="{{ c.pk }}" data-nombre="{{ p.nombre }}" data-precio="{{ p.precio|unlocalize }}" aria-label="Agregar {{ p.nombre }}">
+        <div class="foto">{% if p.imagen %}<img src="{{ p.imagen.url }}" alt="" loading="lazy">{% else %}<i class="bi bi-cup-hot"></i>{% endif %}</div>
+        <div class="info"><div class="nombre">{{ p.nombre }}</div><div class="small text-secondary precio">{{ conf.moneda }} {{ p.precio|floatformat:2 }}</div></div>
+        <span class="cant d-none">0</span>
+      </button>
+      {% endfor %}{% empty %}
+      <div class="text-secondary">No hay productos disponibles. Agrégalos en <a href="{% url 'platos_gestion' %}">Platos y carta</a>.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-5 col-xl-4" id="cuenta">
+    <form method="post" class="card cuenta p-3 shadow-sm" id="form-venta">
+      {% csrf_token %}
+      <div class="d-flex align-items-center mb-2">
+        <h2 class="h5 fw-bold mb-0 me-auto"><i class="bi bi-receipt"></i> Cuenta</h2>
+        <button type="button" class="btn btn-sm btn-light" id="vaciar" disabled><i class="bi bi-trash3"></i> Vaciar</button>
+      </div>
+      <div id="lineas"><div class="text-secondary small py-4 text-center" id="vacio"><i class="bi bi-hand-index fs-3 d-block"></i>Toca los productos para agregarlos</div></div>
+
+      <div class="d-flex align-items-end justify-content-between mt-3">
+        <span class="text-secondary">Total</span>
+        <span class="total-grande precio">{{ conf.moneda }} <span id="total">0,00</span></span>
+      </div>
+
+      <div class="metodo d-flex gap-2 my-3" role="radiogroup" aria-label="Método de pago">
+        {% for valor, etiqueta in metodos %}
+        <input type="radio" name="metodo_pago" value="{{ valor }}" id="m-{{ valor }}" {% if forloop.first %}checked{% endif %}>
+        <label for="m-{{ valor }}" class="btn btn-outline-secondary flex-fill">{% if valor == 'efectivo' %}<i class="bi bi-cash"></i>{% elif valor == 'qr' %}<i class="bi bi-qr-code"></i>{% else %}<i class="bi bi-credit-card"></i>{% endif %} {{ etiqueta }}</label>
+        {% endfor %}
+      </div>
+
+      <div id="efectivo">
+        <label class="form-label small fw-medium" for="recibido">Recibido (opcional)</label>
+        <div class="input-group mb-1">
+          <span class="input-group-text">{{ conf.moneda }}</span>
+          <input type="text" inputmode="decimal" data-solo="decimal" autocomplete="off" class="form-control" name="monto_recibido" id="recibido">
+        </div>
+        <div class="d-flex flex-wrap gap-1 mb-2" id="rapidos"></div>
+        <div class="small" id="cambio"></div>
+      </div>
+
+      <input type="text" name="cliente" maxlength="100" class="form-control form-control-sm mt-2" placeholder="Nombre del cliente (opcional)" aria-label="Nombre del cliente" data-solo="letras">
+      {% if con_cocina %}
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" name="cocina" id="cocina" {% if cocina_por_defecto %}checked{% endif %}>
+        <label class="form-check-label small" for="cocina">Enviar a cocina (si es para preparar)</label>
+      </div>
+      {% endif %}
+      <div id="ocultos"></div>
+      <button class="btn btn-primary btn-lg w-100 mt-3" id="cobrar" disabled {% if not turno %}title="Abre la caja primero"{% endif %}><i class="bi bi-check2-circle"></i> Cobrar e imprimir</button>
+    </form>
+  </div>
+</div>
+
+<div class="barra-movil align-items-center gap-2">
+  <span class="me-auto"><span class="small text-secondary d-block" id="m-items">0 productos</span><strong class="precio">{{ conf.moneda }} <span id="m-total">0,00</span></strong></span>
+  <a href="#cuenta" class="btn btn-primary"><i class="bi bi-receipt"></i> Ver cuenta</a>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const moneda = n => n.toFixed(2).replace('.', ',');
+  const carrito = new Map();
+  const $ = id => document.getElementById(id);
+  const hayCaja = {{ turno|yesno:"true,false" }};
+
+  function dibujar() {
+    const lineas = $('lineas'), ocultos = $('ocultos');
+    lineas.querySelectorAll('.linea').forEach(l => l.remove());
+    ocultos.innerHTML = '';
+    let total = 0, unidades = 0;
+    for (const [id, l] of carrito) {
+      total += l.precio * l.cant; unidades += l.cant;
+      const fila = document.createElement('div');
+      fila.className = 'linea';
+      fila.innerHTML = `<div><div class="fw-semibold small"></div><div class="small text-secondary">${l.cant} × ${moneda(l.precio)} = <strong>${moneda(l.precio * l.cant)}</strong></div></div>
+        <button type="button" class="btn btn-light" aria-label="Quitar uno"><i class="bi bi-dash"></i></button>
+        <button type="button" class="btn btn-light" aria-label="Agregar uno"><i class="bi bi-plus"></i></button>`;
+      fila.querySelector('.fw-semibold').textContent = l.nombre;
+      const [menos, mas] = fila.querySelectorAll('button');
+      menos.onclick = () => cambiar(id, -1);
+      mas.onclick = () => cambiar(id, 1);
+      lineas.appendChild(fila);
+      const h = document.createElement('input');
+      h.type = 'hidden'; h.name = 'linea'; h.value = `${id}:${l.cant}`;
+      ocultos.appendChild(h);
+      const b = document.querySelector(`.producto[data-id="${id}"] .cant`);
+      b.textContent = l.cant; b.classList.remove('d-none');
+    }
+    document.querySelectorAll('.producto').forEach(p => { if (!carrito.has(p.dataset.id)) p.querySelector('.cant').classList.add('d-none'); });
+    $('vacio').classList.toggle('d-none', carrito.size > 0);
+    $('total').textContent = $('m-total').textContent = moneda(total);
+    $('m-items').textContent = `${unidades} producto${unidades === 1 ? '' : 's'}`;
+    $('cobrar').disabled = !carrito.size || !hayCaja;
+    $('vaciar').disabled = !carrito.size;
+    const rapidos = $('rapidos'); rapidos.innerHTML = '';
+    if (total > 0) {
+      [total, ...[10, 20, 50, 100, 200].filter(b => b > total).slice(0, 3)].forEach(v => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn-sm btn-light border'; b.textContent = v === total ? 'Exacto' : moneda(v);
+        b.onclick = () => { $('recibido').value = moneda(v); vuelto(); };
+        rapidos.appendChild(b);
+      });
+    }
+    vuelto();
+    return total;
+  }
+
+  function vuelto() {
+    const total = [...carrito.values()].reduce((s, l) => s + l.precio * l.cant, 0);
+    const r = parseFloat(($('recibido').value || '').replace(',', '.'));
+    const c = $('cambio');
+    if (isNaN(r) || !total) { c.textContent = ''; return; }
+    c.innerHTML = r >= total ? `Cambio: <strong class="fs-5">${moneda(r - total)}</strong>` : `<span class="text-danger">Falta ${moneda(total - r)}</span>`;
+  }
+
+  function cambiar(id, d) {
+    const l = carrito.get(id);
+    l.cant = Math.max(0, Math.min(99, l.cant + d));
+    if (!l.cant) carrito.delete(id);
+    dibujar();
+  }
+
+  document.querySelectorAll('.producto').forEach(p => p.addEventListener('click', () => {
+    const id = p.dataset.id;
+    if (!carrito.has(id)) carrito.set(id, {nombre: p.dataset.nombre, precio: parseFloat(p.dataset.precio), cant: 0});
+    cambiar(id, 1);
+    p.classList.remove('pulso'); void p.offsetWidth; p.classList.add('pulso');
+  }));
+  $('vaciar').onclick = () => { carrito.clear(); dibujar(); };
+  $('recibido').addEventListener('input', vuelto);
+  document.querySelectorAll('input[name="metodo_pago"]').forEach(r => r.addEventListener('change', () => {
+    $('efectivo').classList.toggle('d-none', r.value !== 'efectivo' && r.checked);
+  }));
+
+  let categoria = '';
+  const filtrar = () => {
+    const q = $('buscar').value.trim().toLowerCase();
+    document.querySelectorAll('.producto').forEach(p => {
+      p.hidden = (categoria && p.dataset.cat !== categoria) || (q && !p.dataset.nombre.toLowerCase().includes(q));
+    });
+  };
+  $('buscar').addEventListener('input', filtrar);
+  document.querySelectorAll('.filtro-cat').forEach(b => b.addEventListener('click', () => {
+    categoria = b.dataset.cat;
+    document.querySelectorAll('.filtro-cat').forEach(x => { x.classList.toggle('btn-dark', x === b); x.classList.toggle('btn-light', x !== b); });
+    filtrar();
+  }));
+  $('form-venta').addEventListener('submit', e => {
+    if (!carrito.size) { e.preventDefault(); return; }
+    $('cobrar').disabled = true; // evita el doble cobro por doble toque
+  });
+  dibujar();
+})();
+</script>
+{% endblock %}

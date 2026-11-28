@@ -10,10 +10,11 @@ from django.views.decorators.http import require_POST
 
 from ..forms import ReservaForm
 from ..models import Pedido, Reserva
-from .comun import ABIERTO, CAJA, MESERO, rol
+from .comun import ABIERTO, CAJA, MESERO, requiere, rol
 
 
 @rol(MESERO, CAJA)
+@requiere('mesas')
 def agenda(request):
     dia = parse_date(request.GET.get('dia', '')) or timezone.localdate()
     reservas = list(Reserva.objects.filter(fecha=dia).select_related('mesa', 'creado_por'))
@@ -31,6 +32,7 @@ def agenda(request):
 
 
 @rol(MESERO, CAJA)
+@requiere('mesas')
 def formulario(request, pk=None):
     reserva = get_object_or_404(Reserva, pk=pk) if pk else None
     inicial = {'fecha': request.GET.get('dia')} if request.GET.get('dia') else None
@@ -47,6 +49,7 @@ def formulario(request, pk=None):
 
 @rol(MESERO, CAJA)
 @require_POST
+@requiere('mesas')
 def cambiar_estado(request, pk):
     reserva = get_object_or_404(Reserva.objects.select_related('mesa'), pk=pk)
     nuevo = request.POST.get('estado')

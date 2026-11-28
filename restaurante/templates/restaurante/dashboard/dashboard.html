@@ -31,9 +31,12 @@
       · <strong>{% if variacion >= 0 %}▲ {{ variacion }}{% else %}▼ {{ variacion|stringformat:"d"|slice:"1:" }}{% endif %}%</strong> frente a ayer a esta hora{% endif %}.</div>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'venta' %}" class="btn accion"><i class="bi bi-lightning-charge"></i> Venta rápida</a>
+    {% if plan_suc.mesas %}
     <a href="{% url 'mesas' %}" class="btn accion"><i class="bi bi-grid-3x3-gap"></i> Mesas</a>
     <a href="{% url 'nuevo_pedido' %}?tipo=delivery" class="btn accion"><i class="bi bi-scooter"></i> Delivery</a>
     <a href="{% url 'reserva_nueva' %}" class="btn accion"><i class="bi bi-calendar-plus"></i> Reserva</a>
+    {% endif %}
     <a href="{% url 'reportes' %}" class="btn accion"><i class="bi bi-bar-chart-line"></i> Reportes</a>
   </div>
 </div>
@@ -74,7 +77,7 @@
 </div>
 
 <div class="row g-3 mb-3">
-  <div class="col-lg-8">
+  <div class="{% if plan_suc.mesas %}col-lg-8{% else %}col-12{% endif %}">
     <div class="card p-3 h-100">
       <div class="d-flex align-items-center mb-3">
         <h2 class="h6 mb-0 me-auto">Ventas</h2>
@@ -92,7 +95,7 @@
       </div>
     </div>
   </div>
-  <div class="col-lg-4">
+  {% if plan_suc.mesas %}<div class="col-lg-4">
     <div class="card p-3 h-100">
       <div class="d-flex align-items-center mb-2">
         <h2 class="h6 mb-0 me-auto">Salón ahora</h2>
@@ -112,10 +115,11 @@
         <span><i class="bi bi-circle-fill" style="color:#1971c2"></i> Platos listos</span>
       </div>
     </div>
-  </div>
+  </div>{% endif %}
 </div>
 
 <div class="row g-3 mb-3">
+  {% if plan_suc.mesas %}
   <div class="col-md-6 col-xl-4">
     <div class="card p-3 h-100">
       <h2 class="h6 mb-3">Cocina y entregas</h2>
@@ -146,6 +150,7 @@
       {% empty %}<div class="small text-secondary">No hay más reservas hoy.</div>{% endfor %}
     </div>
   </div>
+  {% endif %}
   <div class="col-xl-4">
     <div class="card p-3 h-100">
       <div class="d-flex align-items-center mb-2"><h2 class="h6 mb-0 me-auto">Cajas abiertas</h2><a href="{% url 'turnos' %}" class="small">Cortes</a></div>

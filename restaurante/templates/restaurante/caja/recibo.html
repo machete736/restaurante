@@ -20,12 +20,12 @@
 {% endblock %}
 {% block contenido %}
 <div class="d-flex justify-content-center gap-2 mb-3 d-print-none">
-  <a href="{% url 'caja' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Caja</a>
+  <a href="{% url volver %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> {% if volver == 'venta' %}Venta rápida{% else %}Caja{% endif %}</a>
   <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
 </div>
 
 {# --- Copia cliente --- #}
-<div class="card ticket mx-auto p-3 mb-4 {% if conf.imprime_comanda %}corte{% endif %}">
+<div class="card ticket mx-auto p-3 mb-4 {% if copia_cocina %}corte{% endif %}">
   <div class="text-center">
     {% if conf.logo %}<img src="{{ conf.logo.url }}" alt="" style="max-height: 60px; max-width: 70%; filter: grayscale(1)">{% endif %}
     <div class="fw-bold fs-6">{{ conf.nombre }}</div>
@@ -62,7 +62,7 @@
 </div>
 
 {# --- Copia cocina (sin precios): solo si en Configuración la cocina trabaja con ticket impreso --- #}
-{% if conf.imprime_comanda %}
+{% if copia_cocina %}
 <div class="card ticket comanda-cocina mx-auto p-3">
   <div class="text-center">
     <div class="fw-bold fs-5">COCINA</div>
@@ -89,7 +89,7 @@
 {% if imprimir %}
 <script>
   // Se imprime solo al cobrar y, al terminar, vuelve a Caja.
-  window.addEventListener('afterprint', () => location.href = "{% url 'caja' %}");
+  window.addEventListener('afterprint', () => location.href = "{% url volver %}");
   window.addEventListener('load', () => setTimeout(() => window.print(), 300));
 </script>
 {% endif %}

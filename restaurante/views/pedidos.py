@@ -11,12 +11,13 @@ from django.views.decorators.http import require_POST
 
 from ..forms import AgregarItemForm, NuevoPedidoForm
 from ..models import Categoria, Configuracion, Mesa, Pedido, PedidoItem, Plato
-from .comun import ABIERTO, ANULADO, CAJA, CERRADO, COCINA, MESERO, Item, rol
+from .comun import ABIERTO, ANULADO, CAJA, CERRADO, COCINA, MESERO, Item, requiere, rol
 
 MAX_CANTIDAD = 99
 
 
 @rol(MESERO, CAJA)
+@requiere('mesas')
 def nuevo(request):
     form = NuevoPedidoForm(request.POST or None, initial={'tipo': request.GET.get('tipo', Pedido.Tipo.LLEVAR)})
     if request.method == 'POST' and form.is_valid():
@@ -134,6 +135,7 @@ def comanda(request, pk):
 
 @rol(MESERO, CAJA)
 @require_POST
+@requiere('mesas')
 def mover_mesa(request, pk):
     """Los clientes se cambian de mesa: el pedido (platos y pagos) pasa a la nueva."""
     pedido = get_object_or_404(Pedido.objects.select_related('mesa'), pk=pk, estado=ABIERTO, tipo=Pedido.Tipo.MESA)

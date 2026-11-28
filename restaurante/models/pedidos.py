@@ -34,6 +34,7 @@ class Pedido(models.Model):
         MESA = 'mesa', 'Mesa'
         LLEVAR = 'llevar', 'Para llevar'
         DELIVERY = 'delivery', 'Delivery'
+        MOSTRADOR = 'mostrador', 'Venta rápida'
 
     MetodoPago = MetodoPago
 

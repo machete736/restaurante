@@ -5,7 +5,8 @@ from .views.comun import CAJA, caja_abierta, roles_de
 
 def restaurante(request):
     conf = Configuracion.actual()
-    contexto = {'conf': conf, 'roles': set(), 'sucursal': getattr(request, 'sucursal', None)}
+    sucursal = getattr(request, 'sucursal', None)
+    contexto = {'conf': conf, 'roles': set(), 'sucursal': sucursal, 'plan_suc': sucursal.plan if sucursal else None}
     if not request.user.is_authenticated:
         return contexto
     contexto['roles'] = roles = roles_de(request.user)

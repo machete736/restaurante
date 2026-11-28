@@ -61,7 +61,8 @@ def reportes(request):
         .order_by('-unidades', '-monto')
     )
 
-    exportar = request.GET.get('exportar')
+    avanzado = request.sucursal.plan.reportes_avanzados
+    exportar = request.GET.get('exportar') if avanzado else None  # exportar a Excel: reportes avanzados
     if exportar == 'ventas':
         return csv_respuesta(f'ventas_{desde}_{hasta}', ['Fecha', 'Hora', 'Recibo', 'Pedido', 'Destino', 'Método', 'Monto', 'Mesero', 'Cajero'], [
             [timezone.localtime(p.creado).strftime('%d/%m/%Y'), timezone.localtime(p.creado).strftime('%H:%M'), p.pk, p.pedido_id,
@@ -114,7 +115,7 @@ def reportes(request):
     llevar = PedidoItem.objects.filter(pago__creado__date__range=(desde, hasta), para_llevar=True).aggregate(u=Sum('cantidad'))['u'] or 0
 
     return render(request, 'restaurante/reportes/reportes.html', {
-        'filtro': filtro, 'desde': desde, 'hasta': hasta, 'consulta': request.GET.urlencode(),
+        'avanzado': avanzado, 'filtro': filtro, 'desde': desde, 'hasta': hasta, 'consulta': request.GET.urlencode(),
         'ventas': ventas, 'n_cobros': len(pagos), 'ticket': ventas / len(pagos) if pagos else 0,
         'egresos_total': total_egresos, 'utilidad': ventas - total_egresos,
         'unidades': sum(x['unidades'] for x in platos), 'unidades_llevar': llevar,

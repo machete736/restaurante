@@ -141,12 +141,15 @@
         <a class="nav-link {% if url == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}" title="Dashboard"><i class="bi bi-speedometer2"></i><span class="etiqueta">Dashboard</span></a>
         {% endif %}
         <div class="seccion">Operación</div>
-        {% if 'Mesero' in roles or 'Caja' in roles %}
+        {% if 'Caja' in roles %}
+        <a class="nav-link {% if url == 'venta' %}active{% endif %}" href="{% url 'venta' %}" title="Venta rápida"><i class="bi bi-lightning-charge"></i><span class="etiqueta">Venta rápida</span></a>
+        {% endif %}
+        {% if plan_suc.mesas %}{% if 'Mesero' in roles or 'Caja' in roles %}
         <a class="nav-link {% if url == 'mesas' or url == 'pedido' %}active{% endif %}" href="{% url 'mesas' %}" title="Mesas"><i class="bi bi-grid-3x3-gap"></i><span class="etiqueta">Mesas</span></a>
         <a class="nav-link {% if url == 'entregas' or url == 'nuevo_pedido' %}active{% endif %}" href="{% url 'entregas' %}" title="Delivery y para llevar"><i class="bi bi-scooter"></i><span class="etiqueta">Delivery y para llevar</span></a>
         <a class="nav-link {% if url == 'reservas' or url == 'reserva_nueva' or url == 'reserva_editar' %}active{% endif %}" href="{% url 'reservas' %}" title="Reservas"><i class="bi bi-calendar-check"></i><span class="etiqueta">Reservas</span></a>
-        {% endif %}
-        {% if 'Cocina' in roles and conf.usa_pantalla %}
+        {% endif %}{% endif %}
+        {% if 'Cocina' in roles and conf.usa_pantalla and plan_suc.mesas %}
         <a class="nav-link {% if url == 'cocina' %}active{% endif %}" href="{% url 'cocina' %}" title="Cocina"><i class="bi bi-egg-fried"></i><span class="etiqueta">Cocina</span></a>
         {% endif %}
         {% if 'Caja' in roles %}
@@ -157,7 +160,7 @@
         <div class="seccion">Administración</div>
         <a class="nav-link {% if url == 'reportes' %}active{% endif %}" href="{% url 'reportes' %}" title="Reportes"><i class="bi bi-bar-chart-line"></i><span class="etiqueta">Reportes</span></a>
         <a class="nav-link {% if url == 'platos_gestion' or url == 'plato_nuevo' or url == 'plato_editar' %}active{% endif %}" href="{% url 'platos_gestion' %}" title="Platos"><i class="bi bi-book"></i><span class="etiqueta">Platos y carta</span></a>
-        <a class="nav-link {% if url == 'mesas_gestion' or url == 'mesa_nueva' or url == 'mesa_editar' %}active{% endif %}" href="{% url 'mesas_gestion' %}" title="Mesas del salón"><i class="bi bi-layout-wtf"></i><span class="etiqueta">Mesas del salón</span></a>
+        {% if plan_suc.mesas %}<a class="nav-link {% if url == 'mesas_gestion' or url == 'mesa_nueva' or url == 'mesa_editar' %}active{% endif %}" href="{% url 'mesas_gestion' %}" title="Mesas del salón"><i class="bi bi-layout-wtf"></i><span class="etiqueta">Mesas del salón</span></a>{% endif %}
         <a class="nav-link {% if url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar' %}active{% endif %}" href="{% url 'usuarios' %}" title="Usuarios"><i class="bi bi-people"></i><span class="etiqueta">Usuarios</span></a>
         <a class="nav-link {% if url == 'turnos' %}active{% endif %}" href="{% url 'turnos' %}" title="Cortes de caja"><i class="bi bi-clipboard-data"></i><span class="etiqueta">Cortes de caja</span></a>
         <a class="nav-link {% if url == 'configuracion' %}active{% endif %}" href="{% url 'configuracion' %}" title="Configuración"><i class="bi bi-gear"></i><span class="etiqueta">Configuración</span></a>

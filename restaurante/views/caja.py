@@ -11,7 +11,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from ..forms import AbrirTurnoForm, CerrarTurnoForm, CobrarForm
-from ..models import Pago, Pedido, Turno
+from ..models import Configuracion, Pago, Pedido, Turno
 from .comun import ABIERTO, ANULADO, CAJA, CERRADO, Item, caja_abierta, puede_cerrar, rol, solo_admin
 
 
@@ -108,9 +108,13 @@ def anular(request, pk):
 def recibo(request, pk):
     pago = get_object_or_404(Pago.objects.select_related('pedido__mesa', 'pedido__mesero', 'turno__cajero', 'cobrado_por'), pk=pk)
     items = list(pago.items.select_related('plato'))
+    # Venta rápida sin cocina (bebidas, productos listos): no hay comanda que imprimir.
+    sin_cocina = pago.pedido.tipo == Pedido.Tipo.MOSTRADOR and not any(i.enviado_en for i in items)
     return render(request, 'restaurante/caja/recibo.html', {
         'pago': pago,
         'pedido': pago.pedido,
+        'copia_cocina': Configuracion.actual().imprime_comanda and not sin_cocina,
+        'volver': 'venta' if request.GET.get('volver') == 'venta' else 'caja',
         'items_servir': [i for i in items if not i.para_llevar],
         'items_llevar': [i for i in items if i.para_llevar],
         'imprimir': 'imprimir' in request.GET,
