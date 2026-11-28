@@ -3,10 +3,23 @@ from .models import Configuracion, sucursales_de
 from .views.comun import CAJA, caja_abierta, roles_de
 
 
+MENU = {  # url_name -> grupo del menú lateral que se abre en esa página
+    'plataforma': ['plataforma', 'empresa_nueva', 'empresa_editar', 'sucursal_nueva', 'sucursal_editar', 'planes', 'plan_editar'],
+    'ventas': ['venta', 'caja', 'cobrar', 'recibo', 'cerrar_turno', 'corte', 'qr_esperar', 'facturas', 'factura'],
+    'salon': ['mesas', 'pedido', 'nuevo_pedido', 'entregas', 'reservas', 'reserva_nueva', 'reserva_editar', 'cocina', 'comanda'],
+    'stock': ['inventario', 'insumo_nuevo', 'insumo_editar', 'kardex', 'egresos'],
+    'admin': ['reportes', 'platos_gestion', 'plato_nuevo', 'plato_editar', 'receta', 'mesas_gestion', 'mesa_nueva', 'mesa_editar',
+              'usuarios', 'usuario_nuevo', 'usuario_editar', 'turnos'],
+    'config': ['configuracion', 'qr_configurar', 'facturacion_configurar'],
+}
+GRUPO_DE = {nombre: grupo for grupo, nombres in MENU.items() for nombre in nombres}
+
+
 def restaurante(request):
     conf = Configuracion.actual()
     sucursal = getattr(request, 'sucursal', None)
     contexto = {'conf': conf, 'roles': set(), 'sucursal': sucursal, 'plan_suc': sucursal.plan if sucursal else None}
+    contexto['menu_grupo'] = GRUPO_DE.get(getattr(request.resolver_match, 'url_name', None))
     if not request.user.is_authenticated:
         return contexto
     contexto['roles'] = roles = roles_de(request.user)

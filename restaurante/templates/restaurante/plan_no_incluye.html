@@ -1,15 +1,16 @@
 {% extends 'base.html' %}
-{% block titulo %}No incluido en tu plan{% endblock %}
-{% block titulo_barra %}Tu plan{% endblock %}
+{% block titulo %}Función no habilitada{% endblock %}
+{% block titulo_barra %}No habilitado{% endblock %}
 {% block contenido %}
 <div class="row justify-content-center">
   <div class="col-md-8 col-lg-6">
     <div class="card p-4 p-md-5 text-center border-0">
       <span class="mx-auto mb-3 d-grid rounded-circle" style="width:4.5rem;height:4.5rem;place-items:center;background:color-mix(in srgb, var(--marca) 15%, transparent);color:var(--marca);font-size:2rem"><i class="bi bi-lock"></i></span>
       <h1 class="h4 fw-bold">{{ funcion }}</h1>
-      <p class="text-secondary">Tu plan <strong>{{ plan }}</strong> no incluye esta función.{% if planes %} Está en el plan{{ planes|length|pluralize }}
-        {% for p in planes %}<strong>{{ p.nombre }}</strong> ({{ p.precio|floatformat:0 }} Bs/mes){% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
-      <p class="small text-secondary mb-4">Para cambiar de plan, comunícate con el proveedor del sistema.</p>
+      <p class="text-secondary">Esta función no está habilitada para tu sucursal.</p>
+      <p class="small text-secondary mb-4">Si la necesitas, comunícate con el proveedor del sistema.</p>
+      {% if user.is_superuser %}<p class="small border rounded-3 p-2">Solo tú ves esto · plan actual <strong>{{ plan }}</strong>{% if planes %}; la incluye{{ planes|length|pluralize:"n" }}:
+        {% for p in planes %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}.</p>{% endif %}
       <div class="d-flex gap-2 justify-content-center">
         {% if 'Caja' in roles %}<a href="{% url 'venta' %}" class="btn btn-primary"><i class="bi bi-lightning-charge"></i> Venta rápida</a>{% endif %}
         <a href="{% url 'inicio' %}" class="btn btn-light">Ir al inicio</a>

@@ -12,17 +12,16 @@
 <div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-4">
   <div class="me-auto">
     <h1>Usuarios</h1>
-    <p>Personal de la sucursal y su rol en el sistema · plan <strong>{{ plan }}</strong>:
-      {% if plan.max_usuarios %}{{ activos }} de {{ plan.max_usuarios }} usuario{{ plan.max_usuarios|pluralize }} activo{{ plan.max_usuarios|pluralize }}{% else %}usuarios ilimitados{% endif %}</p>
+    <p>Personal de la sucursal y su rol en el sistema{% if plan.max_usuarios %} · {{ activos }} de {{ plan.max_usuarios }} usuario{{ plan.max_usuarios|pluralize }} activo{{ plan.max_usuarios|pluralize }}{% endif %}{% if user.is_superuser %} · <span class="badge text-bg-dark">plan {{ plan }} (solo tú lo ves)</span>{% endif %}</p>
   </div>
   <input type="search" id="buscar" class="form-control" style="max-width: 15rem" placeholder="Buscar..." aria-label="Buscar usuario">
   {% if puede_gestionar %}
-  {% if cupo == 0 %}<span class="btn btn-light disabled" title="Llegaste al límite de tu plan"><i class="bi bi-person-lock"></i> Límite del plan</span>
+  {% if cupo == 0 %}<span class="btn btn-light disabled" title="Llegaste al máximo de usuarios activos"><i class="bi bi-person-lock"></i> Máximo de usuarios</span>
   {% else %}<a href="{% url 'usuario_nuevo' %}" class="btn btn-primary"><i class="bi bi-person-plus"></i> Nuevo usuario</a>{% endif %}
   {% endif %}
 </div>
 {% if not puede_gestionar %}
-<div class="alert alert-info small"><i class="bi bi-info-circle"></i> En tu plan los usuarios los crea y modifica el proveedor del sistema. Pídele altas, bajas o cambios de contraseña.</div>
+<div class="alert alert-info small"><i class="bi bi-info-circle"></i> Los usuarios los crea y modifica el proveedor del sistema. Pídele altas, bajas o cambios de contraseña.</div>
 {% endif %}
 
 <div class="row g-3">

@@ -41,8 +41,8 @@ class UsuarioForm(Estilo, forms.ModelForm):
         cupo = self.sucursal.cupo_usuarios()
         if datos.get('is_active') and not estaba_activo and cupo == 0:
             raise forms.ValidationError(
-                f'El plan {self.sucursal.plan} permite {self.sucursal.plan.max_usuarios} usuario(s) activo(s). '
-                'Desactiva otro usuario o pide un plan mayor.')
+                f'Puedes tener como máximo {self.sucursal.plan.max_usuarios} usuario(s) activo(s). '
+                'Desactiva otro usuario o comunícate con el proveedor del sistema.')
         if datos.get('password'):
             try:
                 validate_password(datos['password'], self.instance)

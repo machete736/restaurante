@@ -191,13 +191,13 @@ class PlanesTests(Base):
         datos = {'first_name': 'Ana', 'last_name': 'Paz', 'is_active': 'on', 'rol': 'Caja', 'password': 'ClaveSegura.2026'}
         self.client.post(reverse('usuario_nuevo'), {**datos, 'username': 'ana'})
         r = self.client.post(reverse('usuario_nuevo'), {**datos, 'username': 'beto'})
-        self.assertContains(r, 'permite 1 usuario')
+        self.assertContains(r, 'como máximo 1 usuario')
         self.assertFalse(User.objects.filter(username='beto').exists())
         # Inactivo sí se puede crear (no ocupa cupo), pero no reactivarlo.
         self.client.post(reverse('usuario_nuevo'), {**datos, 'username': 'beto', 'is_active': ''})
         beto = User.objects.get(username='beto')
         r = self.client.post(reverse('usuario_editar', args=[beto.pk]), {**datos, 'username': 'beto', 'password': ''})
-        self.assertContains(r, 'permite 1 usuario')
+        self.assertContains(r, 'como máximo 1 usuario')
 
     def test_usuario_creado_queda_en_la_sucursal(self):
         self.admin()

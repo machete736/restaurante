@@ -90,7 +90,8 @@ class PlanEmprendedorTests(Base):
         for url in ['mesas', 'entregas', 'reservas', 'cocina', 'mesas_gestion', 'nuevo_pedido', 'reserva_nueva']:
             r = self.client.get(reverse(url))
             self.assertEqual(r.status_code, 403, url)
-            self.assertContains(r, 'no incluye', status_code=403)
+            self.assertContains(r, 'no está habilitada', status_code=403)
+            self.assertNotContains(r, 'Avanzado', status_code=403)  # el cliente no ve los planes
         self.assertEqual(self.client.post(reverse('abrir_pedido', args=[self.mesa.pk])).status_code, 403)
         self.assertFalse(Pedido.objects.exists())
 
@@ -110,7 +111,8 @@ class PlanEmprendedorTests(Base):
         r = self.client.get(reverse('reportes'), {'periodo': 'hoy', 'exportar': 'ventas'})
         self.assertEqual(r['Content-Type'].split(';')[0], 'text/html')
         self.assertFalse(r.context['avanzado'])
-        self.assertContains(r, 'Más reportes con el plan')
+        self.assertContains(r, 'Hay más reportes disponibles')
+        self.assertNotContains(r, 'Estándar')
         self.assertNotContains(r, '>Horas pico</h2>')
 
     def test_al_bajar_de_plan_se_puede_cobrar_lo_que_quedo_abierto(self):

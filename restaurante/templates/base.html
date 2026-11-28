@@ -56,6 +56,22 @@
       .menu-mini .lateral nav { padding-left: .6rem !important; padding-right: .6rem !important; }
     }
     @media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }
+    /* Grupos desplegables del menú */
+    .lateral .grupo-titulo { width: 100%; background: none; border: 0; text-align: left; }
+    .lateral .grupo-titulo .flecha { margin-left: auto; font-size: .8rem; width: auto; transition: transform .2s; }
+    .lateral .grupo.abierto > .grupo-titulo .flecha { transform: rotate(180deg); }
+    .lateral .grupo.abierto > .grupo-titulo { color: #fff; }
+    .lateral .grupo .sub { display: none; padding: .1rem 0 .35rem; }
+    .lateral .grupo.abierto .sub { display: block; animation: bajar .18s ease-out; }
+    .lateral .sub .nav-link { padding-left: 2.6rem; font-size: .93rem; }
+    .lateral .sub .nav-link i { font-size: 1rem; }
+    @keyframes bajar { from { opacity: 0; transform: translateY(-4px); } }
+    @media (min-width: 768px) {
+      .menu-mini .lateral .grupo-titulo { display: none; }
+      .menu-mini .lateral .grupo .sub { display: block; padding: 0; border-top: 1px solid rgba(255,255,255,.07); }
+      .menu-mini .lateral .sub .nav-link { padding-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .lateral .grupo .sub, .lateral .grupo-titulo .flecha { animation: none; transition: none; } }
 
     /* ---- Barra superior ---- */
     .barra-superior { background: rgba(255,255,255,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--borde); z-index: 1020; }
@@ -130,47 +146,103 @@
         </a>
         <button type="button" class="btn-close btn-close-white d-md-none" data-bs-dismiss="offcanvas" data-bs-target="#menu" aria-label="Cerrar menú"></button>
       </div>
-      <nav class="nav flex-column px-2 flex-grow-1 overflow-auto pb-3">
+      <nav class="nav flex-column px-2 flex-grow-1 overflow-auto pb-3" id="menu-nav">
         {% if user.is_superuser %}
-        <div class="seccion">Plataforma</div>
-        <a class="nav-link {% if url == 'plataforma' or url == 'empresa_nueva' or url == 'empresa_editar' or url == 'sucursal_nueva' or url == 'sucursal_editar' %}active{% endif %}" href="{% url 'plataforma' %}" title="Empresas"><i class="bi bi-buildings"></i><span class="etiqueta">Empresas</span></a>
-        <a class="nav-link {% if url == 'planes' or url == 'plan_editar' %}active{% endif %}" href="{% url 'planes' %}" title="Planes"><i class="bi bi-tags"></i><span class="etiqueta">Planes</span></a>
+        <div class="grupo {% if menu_grupo == 'plataforma' %}abierto{% endif %}" data-grupo="plataforma">
+          <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'plataforma' %}true{% else %}false{% endif %}" aria-controls="g-plataforma"><i class="bi bi-stars"></i><span class="etiqueta">Plataforma</span><i class="bi bi-chevron-down flecha"></i></button>
+          <div class="sub" id="g-plataforma">
+          <a class="nav-link {% if url == 'plataforma' or url == 'empresa_nueva' or url == 'empresa_editar' or url == 'sucursal_nueva' or url == 'sucursal_editar' %}active{% endif %}" href="{% url 'plataforma' %}" title="Empresas"><i class="bi bi-buildings"></i><span class="etiqueta">Empresas</span></a>
+          <a class="nav-link {% if url == 'planes' or url == 'plan_editar' %}active{% endif %}" href="{% url 'planes' %}" title="Planes"><i class="bi bi-tags"></i><span class="etiqueta">Planes</span></a>
+          </div>
+        </div>
         {% endif %}
         {% if sucursal %}
         {% if 'Administrador' in roles %}
         <a class="nav-link {% if url == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}" title="Dashboard"><i class="bi bi-speedometer2"></i><span class="etiqueta">Dashboard</span></a>
         {% endif %}
-        <div class="seccion">Operación</div>
         {% if 'Caja' in roles %}
-        <a class="nav-link {% if url == 'venta' %}active{% endif %}" href="{% url 'venta' %}" title="Venta rápida"><i class="bi bi-lightning-charge"></i><span class="etiqueta">Venta rápida</span></a>
+        <div class="grupo {% if menu_grupo == 'ventas' %}abierto{% endif %}" data-grupo="ventas">
+          <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'ventas' %}true{% else %}false{% endif %}" aria-controls="g-ventas"><i class="bi bi-cash-stack"></i><span class="etiqueta">Ventas y caja</span><i class="bi bi-chevron-down flecha"></i></button>
+          <div class="sub" id="g-ventas">
+          <a class="nav-link {% if url == 'venta' %}active{% endif %}" href="{% url 'venta' %}" title="Venta rápida"><i class="bi bi-lightning-charge"></i><span class="etiqueta">Venta rápida</span></a>
+          <a class="nav-link {% if url == 'caja' or url == 'cobrar' or url == 'recibo' or url == 'cerrar_turno' or url == 'corte' or url == 'qr_esperar' %}active{% endif %}" href="{% url 'caja' %}" title="Caja"><i class="bi bi-cash-coin"></i><span class="etiqueta">Caja</span></a>
+          {% if plan_suc.facturacion %}
+          <a class="nav-link {% if url == 'facturas' or url == 'factura' %}active{% endif %}" href="{% url 'facturas' %}" title="Facturas"><i class="bi bi-receipt-cutoff"></i><span class="etiqueta">Facturas</span></a>
+          {% endif %}
+          </div>
+        </div>
         {% endif %}
-        {% if plan_suc.mesas %}{% if 'Mesero' in roles or 'Caja' in roles %}
-        <a class="nav-link {% if url == 'mesas' or url == 'pedido' %}active{% endif %}" href="{% url 'mesas' %}" title="Mesas"><i class="bi bi-grid-3x3-gap"></i><span class="etiqueta">Mesas</span></a>
-        <a class="nav-link {% if url == 'entregas' or url == 'nuevo_pedido' %}active{% endif %}" href="{% url 'entregas' %}" title="Delivery y para llevar"><i class="bi bi-scooter"></i><span class="etiqueta">Delivery y para llevar</span></a>
-        <a class="nav-link {% if url == 'reservas' or url == 'reserva_nueva' or url == 'reserva_editar' %}active{% endif %}" href="{% url 'reservas' %}" title="Reservas"><i class="bi bi-calendar-check"></i><span class="etiqueta">Reservas</span></a>
-        {% endif %}{% endif %}
-        {% if 'Cocina' in roles and conf.usa_pantalla and plan_suc.mesas %}
-        <a class="nav-link {% if url == 'cocina' %}active{% endif %}" href="{% url 'cocina' %}" title="Cocina"><i class="bi bi-egg-fried"></i><span class="etiqueta">Cocina</span></a>
+        {% if plan_suc.mesas and roles %}
+        <div class="grupo {% if menu_grupo == 'salon' %}abierto{% endif %}" data-grupo="salon">
+          <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'salon' %}true{% else %}false{% endif %}" aria-controls="g-salon"><i class="bi bi-shop-window"></i><span class="etiqueta">Salón</span><i class="bi bi-chevron-down flecha"></i></button>
+          <div class="sub" id="g-salon">
+          {% if 'Mesero' in roles or 'Caja' in roles %}
+          <a class="nav-link {% if url == 'mesas' or url == 'pedido' %}active{% endif %}" href="{% url 'mesas' %}" title="Mesas"><i class="bi bi-grid-3x3-gap"></i><span class="etiqueta">Mesas</span></a>
+          <a class="nav-link {% if url == 'entregas' or url == 'nuevo_pedido' %}active{% endif %}" href="{% url 'entregas' %}" title="Delivery y para llevar"><i class="bi bi-scooter"></i><span class="etiqueta">Delivery y para llevar</span></a>
+          <a class="nav-link {% if url == 'reservas' or url == 'reserva_nueva' or url == 'reserva_editar' %}active{% endif %}" href="{% url 'reservas' %}" title="Reservas"><i class="bi bi-calendar-check"></i><span class="etiqueta">Reservas</span></a>
+          {% endif %}
+          {% if 'Cocina' in roles and conf.usa_pantalla %}
+          <a class="nav-link {% if url == 'cocina' %}active{% endif %}" href="{% url 'cocina' %}" title="Cocina"><i class="bi bi-egg-fried"></i><span class="etiqueta">Cocina</span></a>
+          {% endif %}
+          </div>
+        </div>
         {% endif %}
         {% if 'Caja' in roles %}
-        <a class="nav-link {% if url == 'caja' or url == 'cobrar' or url == 'recibo' or url == 'cerrar_turno' or url == 'corte' %}active{% endif %}" href="{% url 'caja' %}" title="Caja"><i class="bi bi-cash-coin"></i><span class="etiqueta">Caja</span></a>
-        <a class="nav-link {% if url == 'egresos' %}active{% endif %}" href="{% url 'egresos' %}" title="Egresos"><i class="bi bi-wallet2"></i><span class="etiqueta">Egresos</span></a>
-        {% if plan_suc.facturacion %}<a class="nav-link {% if url == 'facturas' or url == 'factura' %}active{% endif %}" href="{% url 'facturas' %}" title="Facturas"><i class="bi bi-receipt-cutoff"></i><span class="etiqueta">Facturas</span></a>{% endif %}
-        {% if plan_suc.inventario %}<a class="nav-link {% if url == 'inventario' or url == 'insumo_nuevo' or url == 'insumo_editar' or url == 'kardex' %}active{% endif %}" href="{% url 'inventario' %}" title="Inventario"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario</span></a>{% endif %}
+        <div class="grupo {% if menu_grupo == 'stock' %}abierto{% endif %}" data-grupo="stock">
+          <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'stock' %}true{% else %}false{% endif %}" aria-controls="g-stock"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario y gastos</span><i class="bi bi-chevron-down flecha"></i></button>
+          <div class="sub" id="g-stock">
+          {% if plan_suc.inventario %}
+          <a class="nav-link {% if url == 'inventario' or url == 'insumo_nuevo' or url == 'insumo_editar' or url == 'kardex' %}active{% endif %}" href="{% url 'inventario' %}" title="Inventario"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario</span></a>
+          {% endif %}
+          <a class="nav-link {% if url == 'egresos' %}active{% endif %}" href="{% url 'egresos' %}" title="Egresos"><i class="bi bi-wallet2"></i><span class="etiqueta">Egresos</span></a>
+          </div>
+        </div>
         {% endif %}
         {% if 'Administrador' in roles %}
-        <div class="seccion">Administración</div>
-        <a class="nav-link {% if url == 'reportes' %}active{% endif %}" href="{% url 'reportes' %}" title="Reportes"><i class="bi bi-bar-chart-line"></i><span class="etiqueta">Reportes</span></a>
-        <a class="nav-link {% if url == 'platos_gestion' or url == 'plato_nuevo' or url == 'plato_editar' %}active{% endif %}" href="{% url 'platos_gestion' %}" title="Platos"><i class="bi bi-book"></i><span class="etiqueta">Platos y carta</span></a>
-        {% if plan_suc.mesas %}<a class="nav-link {% if url == 'mesas_gestion' or url == 'mesa_nueva' or url == 'mesa_editar' %}active{% endif %}" href="{% url 'mesas_gestion' %}" title="Mesas del salón"><i class="bi bi-layout-wtf"></i><span class="etiqueta">Mesas del salón</span></a>{% endif %}
-        <a class="nav-link {% if url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar' %}active{% endif %}" href="{% url 'usuarios' %}" title="Usuarios"><i class="bi bi-people"></i><span class="etiqueta">Usuarios</span></a>
-        <a class="nav-link {% if url == 'turnos' %}active{% endif %}" href="{% url 'turnos' %}" title="Cortes de caja"><i class="bi bi-clipboard-data"></i><span class="etiqueta">Cortes de caja</span></a>
-        {% if plan_suc.facturacion %}<a class="nav-link {% if url == 'facturacion_configurar' %}active{% endif %}" href="{% url 'facturacion_configurar' %}" title="Facturación SIN"><i class="bi bi-bank"></i><span class="etiqueta">Facturación SIN</span></a>{% endif %}
-        <a class="nav-link {% if url == 'qr_configurar' %}active{% endif %}" href="{% url 'qr_configurar' %}" title="Pagos QR"><i class="bi bi-qr-code-scan"></i><span class="etiqueta">Pagos QR</span></a>
-        <a class="nav-link {% if url == 'configuracion' %}active{% endif %}" href="{% url 'configuracion' %}" title="Configuración"><i class="bi bi-gear"></i><span class="etiqueta">Configuración</span></a>
+        <div class="grupo {% if menu_grupo == 'admin' %}abierto{% endif %}" data-grupo="admin">
+          <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'admin' %}true{% else %}false{% endif %}" aria-controls="g-admin"><i class="bi bi-briefcase"></i><span class="etiqueta">Administración</span><i class="bi bi-chevron-down flecha"></i></button>
+          <div class="sub" id="g-admin">
+          <a class="nav-link {% if url == 'reportes' %}active{% endif %}" href="{% url 'reportes' %}" title="Reportes"><i class="bi bi-bar-chart-line"></i><span class="etiqueta">Reportes</span></a>
+          <a class="nav-link {% if url == 'platos_gestion' or url == 'plato_nuevo' or url == 'plato_editar' or url == 'receta' %}active{% endif %}" href="{% url 'platos_gestion' %}" title="Platos y carta"><i class="bi bi-book"></i><span class="etiqueta">Platos y carta</span></a>
+          {% if plan_suc.mesas %}
+          <a class="nav-link {% if url == 'mesas_gestion' or url == 'mesa_nueva' or url == 'mesa_editar' %}active{% endif %}" href="{% url 'mesas_gestion' %}" title="Mesas del salón"><i class="bi bi-layout-wtf"></i><span class="etiqueta">Mesas del salón</span></a>
+          {% endif %}
+          <a class="nav-link {% if url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar' %}active{% endif %}" href="{% url 'usuarios' %}" title="Usuarios"><i class="bi bi-people"></i><span class="etiqueta">Usuarios</span></a>
+          <a class="nav-link {% if url == 'turnos' %}active{% endif %}" href="{% url 'turnos' %}" title="Cortes de caja"><i class="bi bi-clipboard-data"></i><span class="etiqueta">Cortes de caja</span></a>
+          </div>
+        </div>
+        {% endif %}
+        {% if 'Administrador' in roles %}
+        <div class="grupo {% if menu_grupo == 'config' %}abierto{% endif %}" data-grupo="config">
+          <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'config' %}true{% else %}false{% endif %}" aria-controls="g-config"><i class="bi bi-gear"></i><span class="etiqueta">Configuración</span><i class="bi bi-chevron-down flecha"></i></button>
+          <div class="sub" id="g-config">
+          <a class="nav-link {% if url == 'configuracion' %}active{% endif %}" href="{% url 'configuracion' %}" title="General"><i class="bi bi-sliders"></i><span class="etiqueta">General</span></a>
+          <a class="nav-link {% if url == 'qr_configurar' %}active{% endif %}" href="{% url 'qr_configurar' %}" title="Pagos QR"><i class="bi bi-qr-code-scan"></i><span class="etiqueta">Pagos QR</span></a>
+          {% if plan_suc.facturacion %}
+          <a class="nav-link {% if url == 'facturacion_configurar' %}active{% endif %}" href="{% url 'facturacion_configurar' %}" title="Facturación SIN"><i class="bi bi-bank"></i><span class="etiqueta">Facturación SIN</span></a>
+          {% endif %}
+          </div>
+        </div>
         {% endif %}
         {% endif %}
       </nav>
+      <script>
+        // Grupos del menú: el de la página actual ya viene abierto; los que el usuario abre se recuerdan.
+        (() => {
+          const nav = document.getElementById('menu-nav');
+          let abiertos = [];
+          try { abiertos = JSON.parse(localStorage.getItem('menu-abiertos') || '[]'); } catch {}
+          const fijar = (g, abierto) => { g.classList.toggle('abierto', abierto); g.querySelector('.grupo-titulo').setAttribute('aria-expanded', abierto); };
+          nav.querySelectorAll('.grupo').forEach(g => {
+            if (abiertos.includes(g.dataset.grupo)) fijar(g, true);
+            g.querySelector('.grupo-titulo').addEventListener('click', () => {
+              fijar(g, !g.classList.contains('abierto'));
+              const lista = [...nav.querySelectorAll('.grupo.abierto')].map(x => x.dataset.grupo);
+              try { localStorage.setItem('menu-abiertos', JSON.stringify(lista)); } catch {}
+            });
+          });
+        })();
+      </script>
     </div>
   </aside>
   {% endwith %}
