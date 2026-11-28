@@ -56,11 +56,20 @@ def finalizar(cobro, aviso=None, usuario=None):
         cobro.save()
         if aviso is not None:
             CorreoLeido.objects.filter(pk=aviso.pk, cobro__isnull=True).update(cobro=cobro)
+    if d.get('factura'):  # pidió factura al cobrar: se emite ahora que el pago está confirmado
+        from .. import siat
+        try:
+            siat.emitir(pago, d['factura'], cobro.creado_por)
+        except siat.SiatError:
+            pass  # el cobro vale igual; se factura desde el recibo
     return pago, None
 
 
 def recibo_url(cobro):
     volver = '&volver=venta' if cobro.datos.get('tipo') == 'venta' else ''
+    factura = getattr(cobro.pago, 'factura', None) if cobro.pago_id else None
+    if factura:
+        return f"{reverse('factura', args=[factura.pk])}?imprimir=1{volver}"
     return f"{reverse('recibo', args=[cobro.pago_id])}?imprimir=1{volver}"
 
 

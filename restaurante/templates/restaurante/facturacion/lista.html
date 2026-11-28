@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block titulo %}Facturas{% endblock %}
+{% block titulo_barra %}Facturas{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1>Facturas</h1><p>Del {{ desde|date:"j/m/Y" }} al {{ hasta|date:"j/m/Y" }} · total vigente <strong>{{ conf.moneda }} {{ total|floatformat:2 }}</strong></p></div>
+  {% if 'Administrador' in roles %}<a href="{% url 'facturacion_configurar' %}" class="btn btn-light border"><i class="bi bi-gear"></i> Datos SIN</a>{% endif %}
+</div>
+{% if n_pendientes %}<div class="alert alert-warning"><i class="bi bi-cloud-slash"></i> Hay {{ n_pendientes }} factura{{ n_pendientes|pluralize }} sin enviar al SIN. Reenvíalas cuando vuelva la conexión.</div>{% endif %}
+{% include '_filtro_fechas.html' %}
+<div class="d-flex flex-wrap gap-1 mb-3">
+  <a href="?{{ request.GET.urlencode }}&estado=" class="btn btn-sm {% if not estado %}btn-dark{% else %}btn-light border{% endif %}">Todas</a>
+  {% for v, n in estados %}<a href="?periodo={{ request.GET.periodo|default:'hoy' }}&desde={{ request.GET.desde }}&hasta={{ request.GET.hasta }}&estado={{ v }}" class="btn btn-sm {% if estado == v %}btn-dark{% else %}btn-light border{% endif %}">{{ n }}</a>{% endfor %}
+</div>
+<div class="card">
+  <div class="table-responsive">
+  <table class="table align-middle mb-0">
+    <thead><tr><th>N°</th><th>Fecha</th><th>Cliente</th><th class="text-end">Monto</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for f in facturas %}
+    <tr>
+      <td class="fw-semibold">{{ f.numero }}</td>
+      <td class="small text-nowrap">{{ f.fecha_emision|date:"d/m H:i" }}</td>
+      <td><div class="text-truncate" style="max-width: 16rem">{{ f.razon_social }}</div><div class="small text-secondary">{{ f.get_tipo_documento_display }} {{ f.numero_documento }}</div></td>
+      <td class="text-end precio">{{ conf.moneda }} {{ f.monto|floatformat:2 }}</td>
+      <td><span class="badge {% if f.estado == 'validada' %}text-bg-success{% elif f.estado == 'practica' %}text-bg-info{% elif f.estado == 'anulada' %}text-bg-secondary{% elif f.estado == 'pendiente' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ f.get_estado_display }}</span></td>
+      <td class="text-end text-nowrap">
+        {% if f.estado == 'pendiente' %}<form method="post" action="{% url 'factura_reenviar' f.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="volver" value="lista"><button class="btn btn-warning btn-sm" title="Reenviar al SIN"><i class="bi bi-arrow-repeat"></i></button></form>{% endif %}
+        <a href="{% url 'factura' f.pk %}" class="btn btn-light btn-sm" aria-label="Ver factura {{ f.numero }}"><i class="bi bi-eye"></i></a>
+      </td>
+    </tr>
+    {% empty %}<tr><td colspan="6" class="text-secondary p-4 text-center">No hay facturas en este periodo.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

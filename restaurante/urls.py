@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, inventario, mesas, pedidos, plataforma, qr, reportes, reservas, usuarios, venta
+from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, facturacion, inventario, mesas, pedidos, plataforma, qr, reportes, reservas, usuarios, venta
 
 urlpatterns = [
     path('', comun.inicio, name='inicio'),
@@ -70,6 +70,14 @@ urlpatterns = [
     path('inventario/insumos/<int:pk>/kardex/', inventario.kardex, name='kardex'),
     path('inventario/insumos/<int:pk>/desactivar/', inventario.insumo_desactivar, name='insumo_desactivar'),
     path('gestion/platos/<int:plato_pk>/receta/', inventario.receta, name='receta'),
+
+    # Facturación (SIN)
+    path('facturas/', facturacion.lista, name='facturas'),
+    path('facturas/<int:pk>/', facturacion.ver, name='factura'),
+    path('facturas/<int:pk>/anular/', facturacion.anular, name='factura_anular'),
+    path('facturas/<int:pk>/reenviar/', facturacion.reenviar, name='factura_reenviar'),
+    path('caja/recibo/<int:pk>/facturar/', facturacion.facturar_pago, name='facturar_pago'),
+    path('configuracion/facturacion/', facturacion.configurar, name='facturacion_configurar'),
 
     # Administración
     path('reportes/', reportes.reportes, name='reportes'),

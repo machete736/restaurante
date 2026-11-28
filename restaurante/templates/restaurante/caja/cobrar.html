@@ -88,6 +88,7 @@
         <label class="form-check-label" for="liberar">Liberar la mesa al cobrar <span class="text-secondary small">(desmárcalo si pagan antes y siguen consumiendo)</span></label>
       </div>
       {% endif %}
+      {% include 'restaurante/facturacion/_cliente.html' %}
       <button class="btn btn-primary btn-lg w-100">
         <i class="bi bi-check-circle"></i> Confirmar cobro · {{ conf.moneda }} <span id="total-btn">{{ total|floatformat:2 }}</span>
       </button>

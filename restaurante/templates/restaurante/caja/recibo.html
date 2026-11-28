@@ -22,7 +22,15 @@
 <div class="d-flex justify-content-center gap-2 mb-3 d-print-none">
   <a href="{% url volver %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> {% if volver == 'venta' %}Venta rápida{% else %}Caja{% endif %}</a>
   <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+  {% if factura %}<a href="{% url 'factura' factura.pk %}" class="btn btn-outline-dark"><i class="bi bi-receipt-cutoff"></i> Factura N° {{ factura.numero }}</a>{% endif %}
 </div>
+{% if fac_form %}
+<form method="post" action="{% url 'facturar_pago' pago.pk %}" class="card mx-auto p-3 mb-3 d-print-none" style="max-width: 26rem">
+  {% csrf_token %}
+  {% include 'restaurante/facturacion/_cliente.html' %}
+  <button class="btn btn-dark btn-sm mt-2"><i class="bi bi-receipt-cutoff"></i> Facturar este cobro</button>
+</form>
+{% endif %}
 
 {# --- Copia cliente --- #}
 <div class="card ticket mx-auto p-3 mb-4 {% if copia_cocina %}corte{% endif %}">

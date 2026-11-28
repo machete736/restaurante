@@ -87,7 +87,7 @@ FUNCIONES = {
     'mesas': 'Mesas, meseros, cocina, delivery y reservas',
     'inventario': 'Inventario y recetas',
     'reportes_avanzados': 'Reportes avanzados',
-    'facturacion': 'Facturación electrónica',
+    'facturacion': 'Facturación en línea (SIN)',
 }
 
 

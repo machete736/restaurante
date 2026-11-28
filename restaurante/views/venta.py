@@ -6,12 +6,12 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.shortcuts import redirect, render
-from django.urls import reverse
 
 from ..cobros import CobroError, vender
 from ..forms import CobrarForm
 from ..models import Categoria, Configuracion, MetodoPago, Pago, Plato
 from .comun import CAJA, caja_abierta, rol
+from .facturacion import cliente_factura, destino_tras_cobro, facturar
 from .qr import crear_cobro_qr, qr_automatico
 from ..stock import faltantes, platos_sin_stock
 
@@ -54,8 +54,13 @@ def venta(request):
             lineas = [(p.pk, c, str(p.precio)) for p, c in carrito]
             cliente = request.POST.get('cliente', '').strip()[:100]
             a_cocina = con_cocina(request) and request.POST.get('cocina') == 'on'
+            fac_cliente, fac_form = cliente_factura(request)
+            if fac_form is not None and fac_form.errors:
+                messages.error(request, 'Revisa los datos de la factura.')
+                return redirect('venta')
             if datos['metodo_pago'] == MetodoPago.QR and qr_automatico(request.sucursal):
-                cobro = crear_cobro_qr(request, total, {'tipo': 'venta', 'lineas': lineas, 'cliente': cliente, 'cocina': a_cocina})
+                cobro = crear_cobro_qr(request, total, {'tipo': 'venta', 'lineas': lineas, 'cliente': cliente, 'cocina': a_cocina,
+                                                        'factura': fac_cliente})
                 return redirect('qr_esperar', cobro.pk)
             try:
                 pago = vender([(pid, c, Decimal(pr)) for pid, c, pr in lineas], datos['metodo_pago'], datos['monto_recibido'],
@@ -63,7 +68,7 @@ def venta(request):
             except CobroError as e:
                 messages.error(request, str(e))
                 return redirect('venta')
-            return redirect(f"{reverse('recibo', args=[pago.pk])}?imprimir=1&volver=venta")
+            return redirect(destino_tras_cobro(pago, facturar(request, pago, fac_cliente) if fac_cliente else None, '&volver=venta'))
         for e in form.non_field_errors() + form.errors.get('monto_recibido', []):
             messages.error(request, e)
     categorias = Categoria.objects.prefetch_related('platos')
@@ -71,6 +76,7 @@ def venta(request):
     return render(request, 'restaurante/venta/venta.html', {
         'turno': turno,
         'sin_stock': platos_sin_stock(),
+        'fac_form': cliente_factura(request)[1],
         'categorias': [(c, [p for p in c.platos.all() if p.disponible]) for c in categorias],
         'con_cocina': con_cocina(request),
         'cocina_por_defecto': con_cocina(request) and (conf.usa_pantalla or conf.imprime_comanda),

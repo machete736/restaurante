@@ -8,3 +8,4 @@ python-decouple==3.8
 cryptography==50.0.2
 cffi==2.1.1
 pycparser==3.12
+segno==1.6.6

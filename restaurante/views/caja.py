@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from ..forms import AbrirTurnoForm, CerrarTurnoForm, CobrarForm
 from ..cobros import CobroError, cobrar_pedido
 from ..models import Configuracion, MetodoPago, Pago, Pedido, Turno
+from .facturacion import cliente_factura, destino_tras_cobro, facturar
 from .qr import crear_cobro_qr, qr_automatico
 from .comun import ABIERTO, ANULADO, CAJA, Item, caja_abierta, puede_cerrar, rol, solo_admin
 
@@ -57,9 +58,14 @@ def cobrar(request, pk):
             return redirect('caja')
         datos = form.cleaned_data
         ids = [i.pk for i in pendientes]
+        cliente, fac_form = cliente_factura(request)
+        if fac_form is not None and fac_form.errors:
+            messages.error(request, 'Revisa los datos de la factura.')
+            return redirect('cobrar', pedido.pk)
         if datos['metodo_pago'] == MetodoPago.QR and qr_automatico(request.sucursal):
             cobro = crear_cobro_qr(request, datos['total'], {
                 'tipo': 'pedido', 'pedido': pedido.pk, 'items': ids, 'costo_envio': str(datos['costo_envio']), 'liberar': datos['liberar'],
+                'factura': cliente,
             })
             return redirect('qr_esperar', cobro.pk)
         try:
@@ -68,7 +74,7 @@ def cobrar(request, pk):
         except CobroError as e:
             messages.error(request, str(e))
             return redirect('caja')
-        return redirect(f"{reverse('recibo', args=[pago.pk])}?imprimir=1")
+        return redirect(destino_tras_cobro(pago, facturar(request, pago, cliente) if cliente else None))
     return render(request, 'restaurante/caja/cobrar.html', {
         'pedido': pedido,
         'items': pendientes,
@@ -79,6 +85,7 @@ def cobrar(request, pk):
         'es_mesa': pedido.tipo == Pedido.Tipo.MESA,
         'form': form,
         'sin_entregar': [i for i in pendientes if i.estado not in (Item.ENTREGADO, Item.PENDIENTE)],
+        'fac_form': cliente_factura(request)[1],
     })
 
 
@@ -104,6 +111,8 @@ def recibo(request, pk):
         'pago': pago,
         'pedido': pago.pedido,
         'copia_cocina': Configuracion.actual().imprime_comanda and not sin_cocina,
+        'factura': getattr(pago, 'factura', None),
+        'fac_form': cliente_factura(request)[1] if not hasattr(pago, 'factura') else None,
         'volver': 'venta' if request.GET.get('volver') == 'venta' else 'caja',
         'items_servir': [i for i in items if not i.para_llevar],
         'items_llevar': [i for i in items if i.para_llevar],

@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block titulo %}Facturación SIN{% endblock %}
+{% block titulo_barra %}Facturación SIN{% endblock %}
+{% block estilos %}
+<style>.paso { width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--marca); color: #fff; display: inline-grid; place-items: center; font-weight: 700; flex: none; font-size: .8rem; }</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1>Facturación en línea (SIN)</h1><p>Modalidad computarizada en línea · sector compra-venta.</p></div>
+  {% if datos.listo %}<span class="badge rounded-pill fs-6 {% if datos.practica %}text-bg-info{% else %}text-bg-success{% endif %}">{% if datos.practica %}Modo práctica{% else %}{{ datos.get_ambiente_display }}{% endif %}</span>
+  {% else %}<span class="badge rounded-pill text-bg-secondary fs-6">Sin configurar</span>{% endif %}
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" class="card p-3 p-md-4" novalidate>
+      {% csrf_token %}
+      {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      <div class="d-flex flex-wrap gap-4">{% include '_campo.html' with campo=form.activo %}{% include '_campo.html' with campo=form.practica %}</div>
+      <div class="small text-secondary mb-3" style="margin-top:-.5rem">En modo práctica las facturas se generan completas (CUF, QR, leyendas) pero no se envían al SIN y salen marcadas "SIN VALIDEZ FISCAL".</div>
+      <h2 class="h6 fw-bold mt-2">Emisor</h2>
+      <div class="row">
+        <div class="col-md-4">{% include '_campo.html' with campo=form.nit %}</div>
+        <div class="col-md-8">{% include '_campo.html' with campo=form.razon_social %}</div>
+        <div class="col-md-4">{% include '_campo.html' with campo=form.municipio %}</div>
+        <div class="col-md-4">{% include '_campo.html' with campo=form.telefono %}</div>
+        <div class="col-md-4">{% include '_campo.html' with campo=form.ambiente %}</div>
+        <div class="col-12">{% include '_campo.html' with campo=form.direccion %}</div>
+      </div>
+      <h2 class="h6 fw-bold mt-2">Códigos del SIN</h2>
+      <div class="row">
+        <div class="col-md-6">{% include '_campo.html' with campo=form.codigo_sistema %}</div>
+        <div class="col-md-3 col-6">{% include '_campo.html' with campo=form.codigo_sucursal %}</div>
+        <div class="col-md-3 col-6">{% include '_campo.html' with campo=form.codigo_punto_venta %}</div>
+        <div class="col-md-6">{% include '_campo.html' with campo=form.actividad_economica %}
+          {% if actividades %}<div class="small">Del SIN: {% for a in actividades|slice:":5" %}<code>{{ a.codigo }}</code> {{ a.descripcion|truncatechars:40 }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}</div>
+        <div class="col-md-6">{% include '_campo.html' with campo=form.codigo_producto_sin %}
+          {% if productos %}<div class="small">Para tu actividad: {% for p in productos|slice:":5" %}<code>{{ p.codigo }}</code> {{ p.descripcion|truncatechars:40 }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}</div>
+        <div class="col-md-4">{% include '_campo.html' with campo=form.unidad_medida %}</div>
+        <div class="col-md-8">{% include '_campo.html' with campo=form.token %}</div>
+      </div>
+      <details class="mb-3"><summary class="small text-secondary">Direcciones del SIN (avanzado)</summary>
+        <div class="mt-2">{% include '_campo.html' with campo=form.url_servicios %}{% include '_campo.html' with campo=form.url_qr %}</div></details>
+      <div class="d-flex justify-content-end"><button class="btn btn-primary px-4"><i class="bi bi-check-lg"></i> Guardar</button></div>
+    </form>
+  </div>
+  <div class="col-lg-5 d-flex flex-column gap-3">
+    <div class="card p-3 p-md-4">
+      <h2 class="h6 fw-bold mb-3">Conexión con el SIN</h2>
+      <form method="post" class="d-grid gap-2">
+        {% csrf_token %}
+        <button class="btn btn-light border text-start" name="accion" value="probar" {% if datos.practica or not datos.token %}disabled{% endif %}><i class="bi bi-plug"></i> 1. Probar conexión</button>
+        <button class="btn btn-light border text-start" name="accion" value="cufd" {% if datos.practica or not datos.token %}disabled{% endif %}><i class="bi bi-key"></i> 2. Obtener CUIS y CUFD</button>
+        <button class="btn btn-light border text-start" name="accion" value="sincronizar" {% if datos.practica or not datos.token %}disabled{% endif %}><i class="bi bi-arrow-down-circle"></i> 3. Sincronizar catálogos {% if n_catalogos %}<span class="badge text-bg-success">{{ n_catalogos }}</span>{% endif %}</button>
+      </form>
+      {% if datos.practica %}<div class="small text-secondary mt-2">Desactiva el modo práctica y carga el token para conectar.</div>{% endif %}
+      {% if datos.cuis %}<div class="small mt-2">CUIS: <code>{{ datos.cuis }}</code>{% if datos.cuis_vence %} · vence {{ datos.cuis_vence|date:"d/m/Y" }}{% endif %}</div>{% endif %}
+      <div class="small mt-1">Última factura: N° {{ datos.ultimo_numero }}</div>
+    </div>
+    <div class="card p-3 p-md-4">
+      <h2 class="h6 fw-bold mb-3">Probar con el NIT de un cliente</h2>
+      <div class="d-flex gap-2 mb-2"><span class="paso">1</span><div class="small">El cliente entra a <strong>SIAT en línea</strong> con su NIT → Sistema de Facturación → Gestión de Autorización de Sistemas (Piloto).</div></div>
+      <div class="d-flex gap-2 mb-2"><span class="paso">2</span><div class="small">Registra el sistema (nombre, modalidad <em>computarizada en línea</em>, sector <em>compra-venta</em>). El SIN le da el <strong>código de sistema</strong>.</div></div>
+      <div class="d-flex gap-2 mb-2"><span class="paso">3</span><div class="small">En "Token Delegado Piloto" genera un token y te lo pasa. Cópialo aquí junto con su NIT y razón social.</div></div>
+      <div class="d-flex gap-2"><span class="paso">4</span><div class="small">Quita el modo práctica, guarda y usa los botones 1-2-3. Luego emite facturas de prueba cobrando con "Emitir factura".</div></div>
+      <hr>
+      <div class="small text-secondary"><i class="bi bi-shield-lock"></i> El token se guarda cifrado. Las facturas en piloto no tienen validez fiscal; producción se habilita al terminar la autorización del SIN.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

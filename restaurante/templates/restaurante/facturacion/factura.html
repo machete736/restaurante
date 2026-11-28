@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block titulo %}Factura N° {{ factura.numero }}{% endblock %}
+{% block titulo_barra %}Factura{% endblock %}
+{% block estilos %}
+<style>
+  .ticket { max-width: 320px; font-family: ui-monospace, 'Courier New', monospace; font-size: .82rem; color: #000; }
+  .ticket hr { border-top: 1px dashed #000; opacity: 1; margin: .45rem 0; }
+  .ticket .qr svg { width: 130px; height: 130px; }
+  .sello-practica { border: 2px solid #000; font-weight: 800; text-align: center; padding: .2rem; margin: .4rem 0; letter-spacing: .05em; }
+  .anulada { position: relative; } .anulada::after { content: 'ANULADA'; position: absolute; inset: 35% 0 auto; text-align: center; font-size: 2.6rem; font-weight: 900; color: rgba(224,49,49,.35); transform: rotate(-18deg); pointer-events: none; }
+  @media print {
+    @page { margin: 2mm; }
+    body { background: #fff; }
+    main { padding: 0 !important; max-width: none !important; }
+    .ticket { max-width: none; width: 100%; box-shadow: none !important; padding: 0 !important; margin: 0 !important; border: 0 !important; }
+  }
+</style>
+{% if imprimir %}
+<script>
+  window.addEventListener('afterprint', () => location.href = "{% url volver %}");
+  window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+</script>
+{% endif %}
+{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-center gap-2 mb-3 d-print-none">
+  <a href="{% url 'facturas' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Facturas</a>
+  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+  <a href="{% url 'recibo' factura.pago.pk %}" class="btn btn-light">Recibo</a>
+  {% if factura.estado == 'pendiente' %}
+  <form method="post" action="{% url 'factura_reenviar' factura.pk %}">{% csrf_token %}<button class="btn btn-warning"><i class="bi bi-arrow-repeat"></i> Reenviar al SIN</button></form>
+  {% endif %}
+</div>
+<div class="d-print-none mx-auto mb-3" style="max-width: 26rem">
+  <div class="alert {% if factura.estado == 'validada' %}alert-success{% elif factura.estado == 'practica' %}alert-info{% elif factura.estado == 'anulada' %}alert-secondary{% else %}alert-warning{% endif %} small mb-0">
+    <strong>{{ factura.get_estado_display }}</strong>{% if factura.codigo_recepcion %} · recepción {{ factura.codigo_recepcion }}{% endif %}
+    {% if factura.mensajes %}<div class="mt-1">{{ factura.mensajes }}</div>{% endif %}
+    {% if factura.motivo_anulacion %}<div class="mt-1">Motivo: {{ factura.motivo_anulacion }}</div>{% endif %}
+  </div>
+</div>
+
+<div class="card ticket mx-auto p-3 mb-4 {% if factura.estado == 'anulada' %}anulada{% endif %}">
+  <div class="text-center">
+    <div class="fw-bold">FACTURA</div>
+    <div class="small">(Con Derecho A Crédito Fiscal)</div>
+    <div class="fw-bold mt-1">{{ datos.razon_social }}</div>
+    <div>{% if datos.codigo_sucursal == 0 %}CASA MATRIZ{% else %}SUCURSAL N° {{ datos.codigo_sucursal }}{% endif %}</div>
+    <div>No. Punto de Venta {{ datos.codigo_punto_venta }}</div>
+    <div>{{ datos.direccion }}</div>
+    {% if datos.telefono %}<div>Teléfono: {{ datos.telefono }}</div>{% endif %}
+    <div>{{ datos.municipio }}</div>
+  </div>
+  <hr>
+  <div class="text-center">
+    <div class="fw-bold">NIT</div><div>{{ datos.nit }}</div>
+    <div class="fw-bold">FACTURA N°</div><div>{{ factura.numero }}</div>
+    <div class="fw-bold">CÓD. AUTORIZACIÓN</div><div style="word-break: break-all">{{ factura.cuf }}</div>
+  </div>
+  {% if factura.estado == 'practica' %}<div class="sello-practica">PRÁCTICA · SIN VALIDEZ FISCAL</div>{% endif %}
+  <hr>
+  <div><strong>NOMBRE/RAZÓN SOCIAL:</strong> {{ factura.razon_social }}</div>
+  <div><strong>{{ factura.get_tipo_documento_display }}:</strong> {{ factura.numero_documento }}{% if factura.complemento %}-{{ factura.complemento }}{% endif %}</div>
+  <div><strong>COD. CLIENTE:</strong> {{ factura.numero_documento }}</div>
+  <div><strong>FECHA DE EMISIÓN:</strong> {{ factura.fecha_emision|date:"d/m/Y h:i A" }}</div>
+  <hr>
+  <div class="fw-bold text-center">DETALLE</div>
+  {% for codigo, descripcion, cantidad, precio, sub in items %}
+  <div class="mt-1">{{ codigo }} - {{ descripcion }}</div>
+  <div class="d-flex justify-content-between"><span>Unidad · {{ cantidad|floatformat:2 }} X {{ precio|floatformat:2 }} - 0,00</span><span>{{ sub|floatformat:2 }}</span></div>
+  {% endfor %}
+  <hr>
+  <div class="d-flex justify-content-between"><span>SUBTOTAL Bs</span><span>{{ factura.monto|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between"><span>DESCUENTO Bs</span><span>0,00</span></div>
+  <div class="d-flex justify-content-between"><span>TOTAL Bs</span><span>{{ factura.monto|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between"><span>MONTO GIFT CARD Bs</span><span>0,00</span></div>
+  <div class="d-flex justify-content-between fw-bold"><span>MONTO A PAGAR Bs</span><span>{{ factura.monto|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between fw-bold"><span>IMPORTE BASE CRÉDITO FISCAL Bs</span><span>{{ factura.monto|floatformat:2 }}</span></div>
+  <div class="mt-1">Son: {{ literal }}</div>
+  <hr>
+  <div class="text-center small">{{ leyenda_ley }}</div>
+  <div class="text-center small mt-1">{{ factura.leyenda }}</div>
+  <div class="text-center small mt-1">"{{ leyenda_linea }}"</div>
+  <div class="qr text-center mt-2">{{ qr|safe }}</div>
+</div>
+
+{% if anular_form and factura.estado != 'anulada' %}
+<form method="post" action="{% url 'factura_anular' factura.pk %}" class="card mx-auto p-3 d-print-none" style="max-width: 26rem"
+      onsubmit="return confirm('¿Anular la factura {{ factura.numero }}? No se puede deshacer.')">
+  {% csrf_token %}
+  <h2 class="h6 fw-bold">Anular factura</h2>
+  {% include '_campo.html' with campo=anular_form.motivo %}
+  {% include '_campo.html' with campo=anular_form.detalle %}
+  <button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-octagon"></i> Anular</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -106,7 +106,18 @@
     puede agregar, enviar ni vender, y sale "Sin stock" en las pantallas de venta; una merma no puede superar el stock. Cada plato
     muestra costo y margen; el dashboard avisa los insumos en o bajo su mínimo. La cajera registra movimientos; crear
     insumos y recetas es del administrador. Los decimales aceptan coma ("0,5").
-45. Pendiente: facturación SIN vía un facturador autorizado, solo plan Avanzado (fase 5).
+45. **Facturación en línea SIN** (plan Avanzado), modalidad **computarizada en línea**, sector compra-venta, conexión
+    directa al SIAT (`siat.py`: SOAP con `apikey: TokenApi <token>`). Cada sucursal carga NIT, razón social, código de
+    sistema, sucursal/punto de venta SIN, actividad, producto SIN y **token delegado** (cifrado). Se prueba con el NIT de
+    un cliente en el ambiente piloto. **Modo práctica**: emite todo localmente (CUF, XML, QR) marcado "SIN VALIDEZ FISCAL".
+    Al cobrar (caja, venta rápida o QR) se marca "Emitir factura" con documento y razón social (vacío = S/N, 0); también
+    se puede facturar desde el recibo. CUIS se pide una vez y el CUFD diario se reutiliza. CUF verificado con el ejemplo
+    del SIN (módulo 11 + base 16 + código de control). Si el SIN no responde la factura queda "pendiente" y se reenvía;
+    si la rechaza se ven sus mensajes; si no hay CUFD se cobra igual sin gastar número. Anulación (solo administrador)
+    con motivos del SIN. Catálogos (actividades, productos, leyendas, etc.) se sincronizan desde el SIN.
+    Pendiente: contingencia por paquetes (eventos significativos), firma digital (modalidad electrónica), código de
+    producto SIN por plato, validar contra el WSDL/XSD del piloto con un token real.
+46. QR de la factura con `segno` (sin internet).
 6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
 7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).
 

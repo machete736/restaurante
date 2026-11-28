@@ -1,0 +1,34 @@
+{# Sección "Factura" del cobro (solo si la sucursal factura). Campos con prefijo fac-. #}
+{% if fac_form %}
+<div class="border rounded-3 p-2 px-3 mt-3 factura-cliente">
+  <div class="form-check form-switch m-0">
+    <input class="form-check-input" type="checkbox" name="fac-quiere" id="fac-quiere" {% if fac_form.quiere.value %}checked{% endif %}>
+    <label class="form-check-label fw-semibold" for="fac-quiere"><i class="bi bi-receipt-cutoff"></i> Emitir factura</label>
+  </div>
+  <div class="row g-2 mt-1 fac-datos" {% if not fac_form.quiere.value %}hidden{% endif %}>
+    <div class="col-5">
+      <label class="form-label small mb-0" for="fac-tipo">Documento</label>
+      <select name="fac-tipo_documento" id="fac-tipo" class="form-select form-select-sm">
+        {% for v, n in fac_form.fields.tipo_documento.choices %}<option value="{{ v }}">{{ n }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-5">
+      <label class="form-label small mb-0" for="fac-num">N° (vacío = S/N)</label>
+      <input name="fac-numero_documento" id="fac-num" class="form-control form-control-sm" inputmode="numeric" autocomplete="off" maxlength="20">
+    </div>
+    <div class="col-2">
+      <label class="form-label small mb-0" for="fac-comp">Compl.</label>
+      <input name="fac-complemento" id="fac-comp" class="form-control form-control-sm" maxlength="5" autocomplete="off">
+    </div>
+    <div class="col-12">
+      <label class="form-label small mb-0" for="fac-razon">Nombre o razón social</label>
+      <input name="fac-razon_social" id="fac-razon" class="form-control form-control-sm text-uppercase" maxlength="200" autocomplete="off">
+    </div>
+  </div>
+</div>
+<script>
+  document.getElementById('fac-quiere')?.addEventListener('change', e => {
+    e.target.closest('.factura-cliente').querySelector('.fac-datos').hidden = !e.target.checked;
+  });
+</script>
+{% endif %}

@@ -11,8 +11,10 @@ Restautante/
 │   ├── middleware.py             Activa la sucursal del usuario en cada request
 │   ├── cobros.py                 Registrar cobros (caja, venta rápida y QR usan el mismo código)
 │   ├── stock.py                  Movimientos de stock y descuento de insumos al cobrar
+│   ├── siat.py                   Facturación SIN: SOAP, CUIS/CUFD, CUF, XML, envío, anulación, sincronización
 │   ├── pagos_qr.py               Leer avisos del banco por IMAP, verificar firma y emparejar con cobros QR
 │   ├── models/                   Datos (qué se guarda)
+│   │   ├── facturacion.py        DatosFacturacion (SIAT de la sucursal), Cufd, Catalogo, Factura
 │   │   ├── inventario.py         Insumo, RecetaLinea, Existencia (stock por sucursal), Movimiento (kárdex)
 │   │   ├── qr.py                 CuentaCorreo (Gmail de la sucursal), CobroQR (en espera), CorreoLeido
 │   │   ├── saas.py               Plan, Empresa (cliente, entra por /<slug>/), Sucursal, Perfil (usuario → empresa/sucursales)
@@ -34,6 +36,7 @@ Restautante/
 │   │   ├── reservas.py           Agenda de reservas, llegada del cliente
 │   │   ├── caja.py               Cobrar (también por partes), recibo, turnos, corte
 │   │   ├── venta.py              Venta rápida de mostrador (tocar productos → cobrar → recibo)
+│   │   ├── facturacion.py        Configurar SIN, emitir al cobrar, ver/imprimir, anular, reenviar, lista
 │   │   ├── inventario.py         Inventario, insumos, kárdex y recetas de los platos
 │   │   ├── qr.py                 Pantalla de espera del QR, confirmar/cancelar, configurar el Gmail
 │   │   ├── egresos.py            Egresos con filtros y exportación
@@ -52,6 +55,7 @@ Restautante/
 │   │       ├── acceso/           elegir_sucursal.html
 │   │       ├── venta/            venta.html (venta rápida)
 │   │       ├── qr/               esperar.html, configurar.html
+│   │       ├── facturacion/      configurar.html, lista.html, factura.html, _cliente.html
 │   │       ├── inventario/       inventario.html, insumo_form.html, kardex.html, receta.html
 │   │       ├── plan_no_incluye.html  Aviso cuando el plan no tiene una función
 │   │       ├── plataforma/       panel.html, form.html, planes.html
@@ -70,7 +74,7 @@ Restautante/
 │   ├── static/
 │   │   ├── vendor/               Bootstrap e íconos (copiados: no dependen de internet)
 │   │   └── restaurante/          sonido.js (avisos sonoros)
-│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py, test_humo.py, test_multitenant.py, test_venta_planes.py, test_pagos_qr.py, test_inventario.py
+│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py, test_humo.py, test_multitenant.py, test_venta_planes.py, test_pagos_qr.py, test_inventario.py, test_facturacion.py
 │   ├── migrations/               Historial de cambios de la base de datos (no editar a mano)
 │   ├── fixtures/demo.json        Carta y mesas de ejemplo
 │   ├── admin.py                  "Admin avanzado" de Django
