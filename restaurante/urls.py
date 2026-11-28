@@ -1,0 +1,64 @@
+from django.urls import path
+
+from .views import caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, reportes, reservas, usuarios
+
+urlpatterns = [
+    path('', comun.inicio, name='inicio'),
+    path('dashboard/', dashboard.dashboard, name='dashboard'),
+
+    # Salón y pedidos
+    path('mesas/', mesas.salon, name='mesas'),
+    path('mesas/<int:mesa_id>/abrir/', mesas.abrir_pedido, name='abrir_pedido'),
+    path('pedidos/nuevo/', pedidos.nuevo, name='nuevo_pedido'),
+    path('pedidos/<int:pk>/', pedidos.detalle, name='pedido'),
+    path('pedidos/<int:pk>/agregar/', pedidos.agregar_item, name='agregar_item'),
+    path('pedidos/<int:pk>/enviar/', pedidos.enviar_a_cocina, name='enviar_a_cocina'),
+    path('pedidos/<int:pk>/entregado/', pedidos.marcar_entregado, name='marcar_entregado'),
+    path('pedidos/<int:pk>/liberar/', pedidos.liberar, name='liberar'),
+    path('pedidos/<int:pk>/mover/', pedidos.mover_mesa, name='mover_mesa'),
+    path('pedidos/<int:pk>/comanda/', pedidos.comanda, name='comanda'),
+
+    # Delivery y para llevar
+    path('entregas/', entregas.tablero, name='entregas'),
+    path('entregas/<int:pk>/salir/', entregas.salir, name='entrega_salir'),
+    path('entregas/<int:pk>/entregar/', entregas.entregar, name='entrega_entregar'),
+
+    # Reservas
+    path('reservas/', reservas.agenda, name='reservas'),
+    path('reservas/nueva/', reservas.formulario, name='reserva_nueva'),
+    path('reservas/<int:pk>/', reservas.formulario, name='reserva_editar'),
+    path('reservas/<int:pk>/estado/', reservas.cambiar_estado, name='reserva_estado'),
+    path('items/<int:pk>/cantidad/', pedidos.cambiar_cantidad, name='cambiar_cantidad'),
+
+    # Cocina
+    path('cocina/', cocina.cocina, name='cocina'),
+    path('cocina/estado/', cocina.estado, name='cocina_estado'),
+    path('cocina/<int:pk>/listo/', cocina.marcar_listo, name='marcar_listo'),
+
+    # Caja
+    path('caja/', caja.caja, name='caja'),
+    path('caja/<int:pk>/cobrar/', caja.cobrar, name='cobrar'),
+    path('caja/<int:pk>/anular/', caja.anular, name='anular'),
+    path('caja/recibo/<int:pk>/', caja.recibo, name='recibo'),
+    path('caja/turno/abrir/', caja.abrir_turno, name='abrir_turno'),
+    path('caja/turno/cerrar/', caja.cerrar_turno, name='cerrar_turno'),
+    path('caja/corte/<int:pk>/', caja.corte, name='corte'),
+    path('caja/egresos/', egresos.egresos, name='egresos'),
+    path('caja/egresos/<int:pk>/borrar/', egresos.egreso_borrar, name='egreso_borrar'),
+
+    # Administración
+    path('reportes/', reportes.reportes, name='reportes'),
+    path('configuracion/', configuracion.configuracion, name='configuracion'),
+    path('gestion/turnos/', caja.turnos, name='turnos'),
+    path('gestion/usuarios/', usuarios.lista, name='usuarios'),
+    path('gestion/usuarios/nuevo/', usuarios.formulario, name='usuario_nuevo'),
+    path('gestion/usuarios/<int:pk>/', usuarios.formulario, name='usuario_editar'),
+    path('gestion/mesas/', mesas.gestion, name='mesas_gestion'),
+    path('gestion/mesas/nueva/', mesas.formulario, name='mesa_nueva'),
+    path('gestion/mesas/<int:pk>/', mesas.formulario, name='mesa_editar'),
+    path('gestion/platos/', carta.platos, name='platos_gestion'),
+    path('gestion/platos/nuevo/', carta.plato_form, name='plato_nuevo'),
+    path('gestion/platos/<int:pk>/', carta.plato_form, name='plato_editar'),
+    path('gestion/platos/<int:pk>/disponible/', carta.plato_disponible, name='plato_disponible'),
+    path('gestion/categorias/nueva/', carta.categoria_crear, name='categoria_crear'),
+]

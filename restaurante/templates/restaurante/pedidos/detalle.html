@@ -1,0 +1,242 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ pedido.destino }}{% endblock %}
+{% block titulo_barra %}Pedido{% endblock %}
+{% block main_clase %}pb-5 mb-5 mb-lg-0{% endblock %}
+{% block estilos %}
+<style>
+  .apartado-llevar { background: color-mix(in srgb, var(--marca) 8%, white); border: 1px dashed color-mix(in srgb, var(--marca) 45%, white); border-radius: .8rem; padding: .5rem .75rem; }
+  .apartado-llevar > div:first-child { color: var(--marca-oscuro); }
+  .apartado-llevar .list-group-item { background: transparent; }
+  body.modo-llevar .plato-card { outline: 2px dashed var(--marca); outline-offset: -2px; }
+  .categorias { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; min-width: 0; }
+  .categorias .nav-link { white-space: nowrap; }
+  .barra-total { background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.08); z-index: 1030; }
+  @media (min-width: 768px) { .barra-total { left: var(--ancho-lateral); } }
+  @media (min-width: 992px) { .resumen { position: sticky; top: 1.5rem; } }
+
+  .plato-card .foto { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; background: #f1f3f5; overflow: hidden; }
+  .plato-card .foto img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
+  .plato-card .foto:hover img { transform: scale(1.05); }
+  .plato-card .foto:active { filter: brightness(.9); }
+  .plato-card .sin-foto { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 2.2rem; color: #adb5bd; }
+  .plato-card .mas { position: absolute; right: .5rem; bottom: .5rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--marca); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .plato-card .contador { position: absolute; left: .5rem; top: .5rem; background: #1c1f26; color: #fff; border-radius: 1rem; padding: .15rem .55rem; font-weight: 700; font-size: .85rem; }
+  .plato-card.agregado { animation: pulso .5s; }
+  @keyframes pulso { 40% { box-shadow: 0 0 0 4px var(--marca); } }
+  .plato-card summary { cursor: pointer; list-style: none; }
+  .plato-card summary::-webkit-details-marker { display: none; }
+  @media (prefers-reduced-motion: reduce) { .plato-card.agregado { animation: none; } .plato-card .foto img { transition: none; } }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="d-flex align-items-center gap-2 mb-3">
+  <a href="{% url 'mesas' %}" class="btn btn-light btn-sm" aria-label="Volver a mesas"><i class="bi bi-arrow-left"></i></a>
+  <h1 class="h4 mb-0">{{ pedido.destino }}</h1>
+  {% if mesas_libres %}
+  <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modal-mover"><i class="bi bi-arrow-left-right"></i> Cambiar de mesa</button>
+  {% endif %}
+  <span class="badge {% if abierto %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ pedido.get_estado_display }}</span>
+  <span class="ms-auto small text-secondary d-none d-sm-inline">Pedido #{{ pedido.pk }}{% if pedido.mesero %} · {{ pedido.mesero.get_full_name|default:pedido.mesero.username }}{% endif %}</span>
+</div>
+
+<div class="row g-3">
+  {% if abierto %}
+  <div class="col-lg-7 col-xl-8">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <ul class="nav nav-pills categorias flex-grow-1">
+        {% for c in categorias %}<li class="nav-item"><a class="nav-link py-1" href="#cat-{{ c.pk }}">{{ c.nombre }}</a></li>{% endfor %}
+      </ul>
+      <input type="search" id="buscar" class="form-control form-control-sm" style="max-width: 12rem" placeholder="Buscar..." aria-label="Buscar plato">
+    </div>
+    {% if pedido.tipo == 'mesa' %}
+    <div class="modo-pedido btn-group w-100 mb-2" role="group" aria-label="Apartado del pedido">
+      <input type="radio" class="btn-check" name="modo" id="modo-servir" value="servir" checked>
+      <label class="btn btn-outline-dark" for="modo-servir"><i class="bi bi-cup-hot"></i> Para servir aquí</label>
+      <input type="radio" class="btn-check" name="modo" id="modo-llevar" value="llevar">
+      <label class="btn btn-outline-dark" for="modo-llevar"><i class="bi bi-bag-check"></i> Para llevar</label>
+    </div>
+    {% endif %}
+    <p class="small text-secondary mb-2"><i class="bi bi-hand-index"></i> Toca la foto para agregar 1. Si repites un plato, se suma a la misma fila. Para nota, usa «Más opciones».</p>
+
+    {% for c in categorias %}
+    <h2 id="cat-{{ c.pk }}" class="h6 text-secondary text-uppercase mt-3 mb-2 categoria">{{ c.nombre }}</h2>
+    <div class="row g-2 g-md-3">
+      {% for p in c.disponibles %}
+      <div class="col-6 col-sm-4 col-xl-3 plato" data-nombre="{{ p.nombre|lower }}">
+        <div class="card plato-card h-100 overflow-hidden">
+          <form method="post" action="{% url 'agregar_item' pedido.pk %}" class="js-agregar" data-nombre="{{ p.nombre }}">
+            {% csrf_token %}
+            <input type="hidden" name="plato" value="{{ p.pk }}">
+            <input type="hidden" name="cantidad" value="1">
+            <button type="submit" class="foto onda" aria-label="Agregar 1 {{ p.nombre }}">
+              {% if p.imagen %}
+              <img src="{{ p.imagen.url }}" alt="" loading="lazy">
+              {% else %}
+              <span class="sin-foto"><i class="bi bi-image"></i></span>
+              {% endif %}
+              <span class="contador" data-cont="{{ p.pk }}" {% if not p.en_pedido %}hidden{% endif %}>×{{ p.en_pedido }}</span>
+              <span class="mas"><i class="bi bi-plus-lg"></i></span>
+            </button>
+          </form>
+          <div class="p-2">
+            <div class="fw-semibold lh-sm">{{ p.nombre }}</div>
+            <div class="precio text-secondary small">{{ conf.moneda }} {{ p.precio|floatformat:2 }}</div>
+            <details class="mt-1">
+              <summary class="small text-marca"><i class="bi bi-sliders"></i> Más opciones</summary>
+              <form method="post" action="{% url 'agregar_item' pedido.pk %}" class="js-agregar mt-2" data-nombre="{{ p.nombre }}">
+                {% csrf_token %}
+                <input type="hidden" name="plato" value="{{ p.pk }}">
+                <div class="input-group input-group-sm mb-1">
+                  <span class="input-group-text">Cant.</span>
+                  <input type="text" name="cantidad" value="1" inputmode="numeric" data-solo="numeros" maxlength="2" class="form-control" aria-label="Cantidad de {{ p.nombre }}">
+                </div>
+                <input type="text" name="nota" maxlength="200" class="form-control form-control-sm mb-1" placeholder="Nota (sin cebolla...)" aria-label="Nota para {{ p.nombre }}">
+                <button class="btn btn-primary btn-sm w-100" type="submit">Agregar</button>
+              </form>
+            </details>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% empty %}
+    <div class="card p-4 text-secondary">No hay platos disponibles en la carta.</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="{% if abierto %}col-lg-5 col-xl-4{% else %}col-lg-6{% endif %}">
+    <div class="card resumen" id="resumen">
+      <div class="card-body">
+        <h2 class="h6 text-secondary text-uppercase mb-3">Pedido</h2>
+        {% if not pedido.mesa %}{% include 'restaurante/pedidos/_cliente.html' %}{% endif %}
+        {% if items %}
+        {% if items_servir %}
+        {% if items_llevar %}<div class="small fw-semibold text-secondary text-uppercase mt-1"><i class="bi bi-cup-hot"></i> Para servir aquí</div>{% endif %}
+        <ul class="list-group list-group-flush">{% for i in items_servir %}{% include 'restaurante/pedidos/_item.html' %}{% endfor %}</ul>
+        {% endif %}
+        {% if items_llevar %}
+        <div class="apartado-llevar mt-2">
+          <div class="small fw-semibold text-uppercase"><i class="bi bi-bag-check"></i> Para llevar</div>
+          <ul class="list-group list-group-flush">{% for i in items_llevar %}{% include 'restaurante/pedidos/_item.html' %}{% endfor %}</ul>
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="text-secondary mb-0">Todavía no hay platos. Toca una foto de la carta.</p>
+        {% endif %}
+
+        {% if pedido.costo_envio %}
+        <div class="d-flex justify-content-between mt-2"><span><i class="bi bi-scooter"></i> Envío</span><span class="precio">{{ conf.moneda }} {{ pedido.costo_envio|floatformat:2 }}</span></div>
+        {% endif %}
+        <hr>
+        <div class="d-flex justify-content-between fs-5 fw-bold"><span>Total</span><span class="precio">{{ conf.moneda }} {{ total|floatformat:2 }}</span></div>
+        {% if pagado %}
+        <div class="d-flex justify-content-between text-success"><span><i class="bi bi-check2-circle"></i> Pagado</span><span class="precio">{{ conf.moneda }} {{ pagado|floatformat:2 }}</span></div>
+        <div class="d-flex justify-content-between fw-bold {% if saldo > 0 %}text-danger{% else %}text-success{% endif %}"><span>Saldo</span><span class="precio">{{ conf.moneda }} {{ saldo|floatformat:2 }}</span></div>
+        {% endif %}
+        <div class="mb-3"></div>
+        {% include 'restaurante/pedidos/_acciones.html' %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if abierto %}
+<div class="barra-total fixed-bottom d-lg-none p-2 d-print-none" id="barra-total">
+  <div class="d-flex align-items-center gap-2">
+    <a href="#resumen" class="me-auto text-decoration-none text-body">
+      <div class="small text-secondary lh-1">{{ n_platos }} plato{{ n_platos|pluralize }} · ver pedido <i class="bi bi-chevron-down"></i></div>
+      <div class="fs-5 fw-bold precio">{{ conf.moneda }} {{ total|floatformat:2 }}{% if pagado %} <span class="fs-6 {% if saldo > 0 %}text-danger{% else %}text-success{% endif %}">· saldo {{ saldo|floatformat:2 }}</span>{% endif %}</div>
+    </a>
+    <form method="post" action="{% url 'enviar_a_cocina' pedido.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-primary" {% if not hay_pendientes %}disabled{% endif %}><i class="bi bi-send"></i> Enviar a cocina</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% if mesas_libres %}
+<div class="modal fade" id="modal-mover" tabindex="-1" aria-labelledby="titulo-mover" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0">
+        <h2 class="modal-title h5" id="titulo-mover"><i class="bi bi-arrow-left-right text-marca"></i> Mover la {{ pedido.mesa }} a otra mesa</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body pt-0">
+        <p class="small text-secondary">Se mueven todos los platos, lo enviado a cocina y lo ya pagado. Elige una mesa libre:</p>
+        <div class="row g-2">
+          {% for m in mesas_libres %}
+          <div class="col-4 col-sm-3">
+            <form method="post" action="{% url 'mover_mesa' pedido.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="mesa" value="{{ m.pk }}">
+              <button class="btn btn-outline-success w-100 py-3 onda"><span class="fs-4 fw-bold d-block">{{ m.numero }}</span><span class="small"><i class="bi bi-people"></i> {{ m.capacidad }}</span></button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('buscar')?.addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.plato').forEach(el => el.hidden = q && !el.dataset.nombre.includes(q));
+  });
+
+  // Agregar y ajustar cantidades sin recargar: el servidor responde con la página actualizada
+  // y se reemplaza el resumen. Sin JavaScript, los formularios funcionan igual con recarga normal.
+  const llevar = () => document.getElementById('modo-llevar')?.checked;
+  document.querySelectorAll('[name=modo]').forEach(r => r.addEventListener('change', () => {
+    document.body.classList.toggle('modo-llevar', !!llevar());
+    notificar(llevar() ? 'Agregando al apartado PARA LLEVAR' : 'Agregando PARA SERVIR aquí', 'info');
+  }));
+
+  async function enviar(form, datos) {
+    const r = await fetch(form.action, { method: 'POST', body: datos });
+    if (!r.ok) throw new Error(r.status);
+    const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+    for (const id of ['resumen', 'barra-total']) {
+      const nuevo = doc.getElementById(id), actual = document.getElementById(id);
+      if (nuevo && actual) actual.replaceWith(nuevo);
+    }
+    doc.querySelectorAll('[data-cont]').forEach(n => {
+      const c = document.querySelector(`[data-cont="${n.dataset.cont}"]`);
+      if (c) { c.textContent = n.textContent; c.hidden = n.hidden; }
+    });
+    return doc.querySelector('.aviso-t.danger')?.textContent.trim();
+  }
+
+  document.addEventListener('submit', async e => {
+    const form = e.target;
+    const agregar = form.classList.contains('js-agregar');
+    const cantidad = form.action.includes('/cantidad/');
+    if (!agregar && !cantidad) return;
+    e.preventDefault();
+    const boton = form.querySelector('button');
+    boton.disabled = true;
+    try {
+      const datos = new FormData(form);
+      if (agregar && llevar()) datos.set('para_llevar', 'on');
+      const error = await enviar(form, datos);
+      if (error) { notificar(error, 'danger'); return; }
+      if (agregar) {
+        const cant = form.querySelector('[name=cantidad]').value;
+        notificar(`${cant} × ${form.dataset.nombre}${llevar() ? ' (para llevar)' : ''} agregado`, 'success');
+        const card = form.closest('.plato-card');
+        card.classList.remove('agregado'); void card.offsetWidth; card.classList.add('agregado');
+        form.closest('details')?.removeAttribute('open');
+      }
+    } catch {
+      notificar('No se pudo guardar. Revisa la conexión e intenta de nuevo.', 'danger');
+    } finally {
+      boton.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

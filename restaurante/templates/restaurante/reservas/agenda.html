@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% load restaurante %}
+{% block titulo %}Reservas{% endblock %}
+{% block titulo_barra %}Reservas{% endblock %}
+{% block estilos %}
+<style>
+  .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; }
+  .dia { border-radius: .8rem; padding: .5rem .25rem; text-align: center; text-decoration: none; color: inherit; background: #fff; border: 1px solid var(--borde); transition: transform .15s; }
+  .dia:hover { transform: translateY(-2px); }
+  .dia.activo { background: var(--marca); color: #fff; border-color: var(--marca); }
+  .dia.hoy:not(.activo) { border-color: var(--marca); }
+  .dia .num { font-size: 1.3rem; font-weight: 700; line-height: 1.1; }
+  .dia .cuenta { font-size: .7rem; }
+  .reserva { border-left: 5px solid var(--c, #f59f00) !important; }
+  .reserva.confirmada { --c: #2f9e44; } .reserva.llego { --c: #1971c2; opacity: .8; }
+  .reserva.no_vino, .reserva.cancelada { --c: #adb5bd; opacity: .6; }
+  .hora { font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4.2rem; }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto">
+    <h1>Reservas</h1>
+    <p>{{ dia|date:"l j \d\e F" }}{% if dia == hoy %} (hoy){% endif %} · {{ activas|length }} reserva{{ activas|length|pluralize }} activa{{ activas|length|pluralize }} · {{ personas }} persona{{ personas|pluralize }}</p>
+  </div>
+  <a href="{% url 'reserva_nueva' %}?dia={{ dia|date:'Y-m-d' }}" class="btn btn-primary"><i class="bi bi-calendar-plus"></i> Nueva reserva</a>
+</div>
+
+<div class="d-flex align-items-center gap-2 mb-3">
+  <a class="btn btn-light border" href="?dia={{ anterior|date:'Y-m-d' }}" aria-label="Día anterior"><i class="bi bi-chevron-left"></i></a>
+  <div class="dias flex-grow-1">
+    {% for f, n in semana %}
+    <a href="?dia={{ f|date:'Y-m-d' }}" class="dia onda {% if f == dia %}activo{% endif %} {% if f == hoy %}hoy{% endif %}">
+      <div class="small text-uppercase">{{ f|date:"D" }}</div>
+      <div class="num">{{ f|date:"j" }}</div>
+      <div class="cuenta">{% if n %}{{ n }} reserva{{ n|pluralize }}{% else %}&nbsp;{% endif %}</div>
+    </a>
+    {% endfor %}
+  </div>
+  <a class="btn btn-light border" href="?dia={{ siguiente|date:'Y-m-d' }}" aria-label="Día siguiente"><i class="bi bi-chevron-right"></i></a>
+  <form method="get"><input type="date" name="dia" value="{{ dia|date:'Y-m-d' }}" class="form-control" onchange="this.form.submit()" aria-label="Ir a una fecha"></form>
+</div>
+
+{% for r in reservas %}
+<div class="card reserva {{ r.estado }} p-3 mb-2">
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <div class="hora">{{ r.hora|time:"H:i" }}</div>
+    <div class="me-auto" style="min-width: 12rem">
+      <div class="fw-semibold">{{ r.cliente }} <span class="badge text-bg-light border"><i class="bi bi-people"></i> {{ r.personas }}</span>
+        {% if r.mesa %}<span class="badge text-bg-dark">{{ r.mesa }}</span>{% else %}<span class="badge text-bg-warning">Sin mesa</span>{% endif %}</div>
+      <div class="small text-secondary">{{ r.get_estado_display }}{% if r.notas %} · {{ r.notas }}{% endif %}{% if r.creado_por %} · anotó {{ r.creado_por.get_full_name|default:r.creado_por.username }}{% endif %}</div>
+    </div>
+    <div class="d-flex flex-wrap gap-1">
+      {% if r.telefono %}<a class="btn btn-sm btn-light border text-success" target="_blank" rel="noopener" href="{{ r.telefono|whatsapp:conf.codigo_pais }}" aria-label="WhatsApp a {{ r.cliente }}"><i class="bi bi-whatsapp"></i></a>{% endif %}
+      {% if r.estado == 'pendiente' %}
+      <form method="post" action="{% url 'reserva_estado' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-success" name="estado" value="confirmada"><i class="bi bi-check2"></i> Confirmar</button></form>
+      {% endif %}
+      {% if r.estado == 'pendiente' or r.estado == 'confirmada' %}
+      <form method="post" action="{% url 'reserva_estado' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" name="estado" value="llego"><i class="bi bi-door-open"></i> Llegó{% if r.mesa %} · abrir mesa{% endif %}</button></form>
+      <form method="post" action="{% url 'reserva_estado' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-light border" name="estado" value="no_vino">No vino</button></form>
+      <form method="post" action="{% url 'reserva_estado' r.pk %}" onsubmit="return confirm('¿Cancelar la reserva de {{ r.cliente|escapejs }}?')">{% csrf_token %}<button class="btn btn-sm btn-light border text-danger" name="estado" value="cancelada" aria-label="Cancelar reserva"><i class="bi bi-x-lg"></i></button></form>
+      {% endif %}
+      <a class="btn btn-sm btn-light border" href="{% url 'reserva_editar' r.pk %}" aria-label="Editar reserva"><i class="bi bi-pencil"></i></a>
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="card p-5 text-center text-secondary">
+  <i class="bi bi-calendar2-heart" style="font-size: 2.5rem"></i>
+  <p class="mt-2 mb-0">No hay reservas para este día.</p>
+</div>
+{% endfor %}
+{% endblock %}

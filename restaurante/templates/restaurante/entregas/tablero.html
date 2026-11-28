@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load l10n static restaurante %}
+{% block titulo %}Delivery y para llevar{% endblock %}
+{% block titulo_barra %}Delivery y para llevar{% endblock %}
+{% block estilos %}
+<style>
+  .tablero { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: 1rem; overflow-x: auto; padding-bottom: .5rem; }
+  .columna { background: #eef0f4; border-radius: 1rem; padding: .75rem; min-height: 60vh; }
+  .columna h2 { font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; color: #495057; display: flex; align-items: center; gap: .4rem; margin-bottom: .75rem; }
+  .columna h2 .badge { margin-left: auto; }
+  .entrega { border-left: 5px solid var(--c, #adb5bd) !important; transition: transform .15s; }
+  .entrega:hover { transform: translateY(-2px); }
+  .col-nuevo .entrega { --c: #868e96; } .col-preparando .entrega { --c: #f08c00; } .col-listo .entrega { --c: #2f9e44; }
+  .col-en_camino .entrega { --c: #1971c2; } .col-entregado .entrega { --c: #ced4da; opacity: .75; }
+  .col-listo .entrega { animation: brillo 1.6s ease-in-out infinite; }
+  @keyframes brillo { 50% { box-shadow: 0 0 0 4px rgba(47,158,68,.25); } }
+  .hora-entrega { font-variant-numeric: tabular-nums; }
+  @media (max-width: 991px) { .tablero { grid-template-columns: repeat(5, 82vw); scroll-snap-type: x mandatory; } .columna { scroll-snap-align: start; } }
+  @media (prefers-reduced-motion: reduce) { .col-listo .entrega { animation: none; } }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto">
+    <h1>Delivery y para llevar</h1>
+    <p>Se actualiza solo. Suena un aviso cuando un pedido queda listo.</p>
+  </div>
+  <a href="{% url 'nuevo_pedido' %}?tipo=llevar" class="btn btn-dark"><i class="bi bi-bag"></i> Para llevar</a>
+  <a href="{% url 'nuevo_pedido' %}?tipo=delivery" class="btn btn-primary"><i class="bi bi-scooter"></i> Nuevo delivery</a>
+</div>
+
+<div id="tablero" data-firma="{{ firma }}" data-listos="{{ n_listos }}">
+<div class="tablero">
+  {% for clave, nombre, icono, pedidos in columnas %}
+  <section class="columna col-{{ clave }}" aria-label="{{ nombre }}">
+    <h2><i class="bi {{ icono }}"></i> {{ nombre }} <span class="badge text-bg-light border">{{ pedidos|length }}</span></h2>
+    {% for p in pedidos %}
+    <div class="card entrega p-3 mb-2">
+      <div class="d-flex align-items-start gap-2">
+        <i class="bi {% if p.tipo == 'delivery' %}bi-scooter{% else %}bi-bag{% endif %} fs-5 text-marca"></i>
+        <a href="{% url 'pedido' p.pk %}" class="me-auto text-body text-decoration-none" style="min-width:0">
+          <div class="fw-semibold text-truncate">{{ p.cliente|default:"Sin nombre" }}</div>
+          <div class="small text-secondary">#{{ p.pk }} · {{ p.creado|time:"H:i" }}{% if p.repartidor %} · {{ p.repartidor }}{% endif %}</div>
+        </a>
+        {% if p.hora_entrega %}<span class="badge text-bg-dark hora-entrega"><i class="bi bi-alarm"></i> {{ p.hora_entrega|time:"H:i" }}</span>{% endif %}
+      </div>
+      {% if p.direccion %}<div class="small mt-1 text-truncate"><i class="bi bi-geo-alt"></i> {{ p.direccion }}</div>{% endif %}
+      <div class="small text-secondary mt-1">
+        {% for i in p.items.all %}{{ i.cantidad }}× {{ i.plato.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}Sin platos todavía{% endfor %}
+      </div>
+      <div class="d-flex align-items-center gap-2 mt-2">
+        <span class="fw-semibold precio">{{ conf.moneda }} {{ p.total|floatformat:2 }}</span>
+        {% if p.saldo > 0 %}<span class="badge text-bg-danger">Por cobrar</span>{% elif p.pagos.all %}<span class="badge text-bg-success">Pagado</span>{% endif %}
+        <span class="ms-auto d-flex gap-1">
+          {% if p.lat is not None %}<a class="btn btn-sm btn-light border" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ p.lat|unlocalize }},{{ p.lng|unlocalize }}" aria-label="Cómo llegar"><i class="bi bi-sign-turn-right"></i></a>{% endif %}
+          {% if p.telefono %}<a class="btn btn-sm btn-light border text-success" target="_blank" rel="noopener" href="{% if clave == 'listo' %}{% aviso_whatsapp p.telefono 'listo' %}{% elif clave == 'en_camino' %}{% aviso_whatsapp p.telefono 'en_camino' %}{% else %}{{ p.telefono|whatsapp:conf.codigo_pais }}{% endif %}" aria-label="WhatsApp a {{ p.cliente }}"><i class="bi bi-whatsapp"></i></a>{% endif %}
+        </span>
+      </div>
+      {% if clave == 'listo' or clave == 'en_camino' %}
+      <div class="d-flex gap-2 mt-2">
+        {% if clave == 'listo' and p.tipo == 'delivery' %}
+        <form method="post" action="{% url 'entrega_salir' p.pk %}" class="flex-fill">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-primary w-100"><i class="bi bi-scooter"></i> Salió</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'entrega_entregar' p.pk %}" class="flex-fill">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-success w-100"><i class="bi bi-check2-all"></i> Entregado</button>
+        </form>
+      </div>
+      {% elif clave == 'nuevo' %}
+      <a href="{% url 'pedido' p.pk %}" class="btn btn-sm btn-outline-dark w-100 mt-2"><i class="bi bi-plus-lg"></i> Agregar platos</a>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="text-center text-secondary small py-4">—</div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'restaurante/sonido.js' %}"></script>
+<script>
+  setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const r = await fetch(location.href);
+      if (!r.ok || r.redirected) return;
+      const nuevo = new DOMParser().parseFromString(await r.text(), 'text/html').getElementById('tablero');
+      const actual = document.getElementById('tablero');
+      if (!nuevo || nuevo.dataset.firma === actual.dataset.firma) return;
+      const masListos = +nuevo.dataset.listos > +actual.dataset.listos;
+      actual.replaceWith(nuevo);
+      if (masListos) { window.sonar?.('listo'); notificar('¡Un pedido para llevar / delivery está listo!', 'success'); }
+    } catch {}
+  }, 15000);
+</script>
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block titulo %}Egresos{% endblock %}
+{% block titulo_barra %}Egresos{% endblock %}
+{% block estilos %}
+<style>
+  .tipo-egreso label { font-size: .78rem; line-height: 1.15; }
+  .foto-comp { width: 44px; height: 44px; object-fit: cover; border-radius: .5rem; }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto">
+    <h1>Egresos</h1>
+    <p>Todo el dinero que sale. Lo pagado con el <strong>efectivo de la caja</strong> se descuenta en el corte del turno.</p>
+  </div>
+  <a class="btn btn-light border" href="?{{ request.GET.urlencode }}&exportar=1"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</a>
+</div>
+
+{% include '_filtro_fechas.html' with con_egresos=True %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-4"><div class="card p-3 h-100"><div class="small text-secondary">Total del periodo</div><div class="fs-3 fw-bold precio text-danger">{{ conf.moneda }} {{ total|floatformat:2 }}</div><div class="small text-secondary">{{ desde|date:"d/m" }} al {{ hasta|date:"d/m/Y" }}</div></div></div>
+  <div class="col-6 col-md-4"><div class="card p-3 h-100"><div class="small text-secondary">Salió de la caja</div><div class="fs-3 fw-bold precio">{{ conf.moneda }} {{ total_caja|floatformat:2 }}</div><div class="small text-secondary">{{ egresos|length }} registro{{ egresos|length|pluralize }}</div></div></div>
+  <div class="col-md-4"><div class="card p-3 h-100"><div class="small text-secondary mb-1">Por empleado</div>{% include '_barras.html' with filas=por_empleado dinero=True vacio="Sin pagos a empleados." %}</div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <form method="post" enctype="multipart/form-data" class="card p-3 p-md-4 mb-3" novalidate>
+      {% csrf_token %}
+      <h2 class="h6 text-secondary text-uppercase mb-3">Nuevo egreso</h2>
+      <div class="mb-2 fw-medium">Tipo <span class="text-danger">*</span></div>
+      <div class="row g-2 mb-2 tipo-egreso">
+        {% for valor, nombre in form.fields.categoria.choices %}{% if valor %}
+        <div class="col-4">
+          <input type="radio" class="btn-check" name="categoria" id="cat-{{ valor }}" value="{{ valor }}" {% if form.categoria.value == valor %}checked{% endif %}>
+          <label class="btn btn-outline-dark w-100 py-2 h-100" for="cat-{{ valor }}">
+            <i class="bi {% if valor == 'sueldo' %}bi-person-badge{% elif valor == 'adelanto' %}bi-person-up{% elif valor == 'insumos' %}bi-basket{% elif valor == 'bebidas' %}bi-cup-straw{% elif valor == 'gas' %}bi-fire{% elif valor == 'servicios' %}bi-lightning-charge{% elif valor == 'alquiler' %}bi-house{% elif valor == 'mantenimiento' %}bi-tools{% elif valor == 'transporte' %}bi-truck{% elif valor == 'impuestos' %}bi-bank{% else %}bi-three-dots{% endif %} d-block fs-5"></i>
+            {{ nombre }}
+          </label>
+        </div>
+        {% endif %}{% endfor %}
+      </div>
+      {% for e in form.categoria.errors %}<div class="invalid-feedback d-block mb-2">{{ e }}</div>{% endfor %}
+      <div id="campo-empleado">{% include '_campo.html' with campo=form.empleado %}</div>
+      <div class="row">
+        <div class="col-6">{% include '_campo.html' with campo=form.monto prefijo=conf.moneda %}</div>
+        <div class="col-6">{% include '_campo.html' with campo=form.fecha %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.metodo %}
+      {% if turno %}<div class="small text-secondary mt-n2 mb-3"><i class="bi bi-cash"></i> Efectivo en la caja ahora: <strong class="precio">{{ conf.moneda }} {{ efectivo_caja|floatformat:2 }}</strong></div>{% endif %}
+      {% include '_campo.html' with campo=form.descripcion %}
+      <details class="mb-3">
+        <summary class="small text-marca mb-2"><i class="bi bi-receipt"></i> Proveedor, comprobante y foto (opcional)</summary>
+        {% include '_campo.html' with campo=form.proveedor %}
+        {% include '_campo.html' with campo=form.comprobante %}
+        {% include '_campo.html' with campo=form.foto %}
+      </details>
+      {% if not turno %}
+      <div class="alert alert-warning small py-2"><i class="bi bi-info-circle"></i> No tienes la caja abierta: no puedes registrar pagos con <strong>efectivo de la caja</strong>.</div>
+      {% endif %}
+      <button class="btn btn-danger w-100" type="submit"><i class="bi bi-dash-circle"></i> Registrar egreso</button>
+    </form>
+    <div class="card p-3">
+      <h2 class="h6 mb-2">Por tipo</h2>
+      {% include '_barras.html' with filas=por_categoria dinero=True vacio="Sin egresos en este periodo." %}
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card">
+      <ul class="list-group list-group-flush">
+        {% for e in egresos %}
+        <li class="list-group-item d-flex align-items-center gap-2">
+          {% if e.foto %}
+          <a href="{{ e.foto.url }}" target="_blank" rel="noopener" aria-label="Ver comprobante"><img src="{{ e.foto.url }}" alt="" class="foto-comp"></a>
+          {% else %}
+          <span class="avatar" style="background:#ffe3e3;color:#c92a2a"><i class="bi bi-receipt"></i></span>
+          {% endif %}
+          <div class="me-auto" style="min-width:0">
+            <div class="fw-semibold text-truncate">{% if e.empleado %}{{ e.empleado.get_full_name|default:e.empleado.username }} · {% endif %}{{ e.descripcion }}</div>
+            <div class="small text-secondary">
+              {{ e.fecha|date:"d/m/Y" }} · {{ e.get_categoria_display }} · {{ e.get_metodo_display }}
+              {% if e.proveedor %} · {{ e.proveedor }}{% endif %}{% if e.comprobante %} · N° {{ e.comprobante }}{% endif %}
+              · registró {{ e.registrado_por.get_full_name|default:e.registrado_por.username }}
+            </div>
+          </div>
+          <span class="precio fw-semibold text-danger">− {{ conf.moneda }} {{ e.monto|floatformat:2 }}</span>
+          {% if user.is_staff %}
+          <form method="post" action="{% url 'egreso_borrar' e.pk %}" onsubmit="return confirm('¿Borrar este egreso?')">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-link text-secondary" aria-label="Borrar egreso"><i class="bi bi-trash"></i></button>
+          </form>
+          {% endif %}
+        </li>
+        {% empty %}
+        <li class="list-group-item text-center text-secondary py-5">Sin egresos en este periodo.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ con_empleado|json_script:"con-empleado" }}
+<script>
+  // El empleado solo se pide para sueldos y adelantos.
+  const CON_EMPLEADO = JSON.parse(document.getElementById('con-empleado').textContent);
+  const mostrar = () => {
+    const tipo = document.querySelector('[name=categoria]:checked')?.value;
+    document.getElementById('campo-empleado').hidden = !CON_EMPLEADO.includes(tipo);
+  };
+  document.querySelectorAll('[name=categoria]').forEach(r => r.addEventListener('change', mostrar));
+  mostrar();
+</script>
+{% endblock %}

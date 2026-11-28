@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block titulo %}Recibo #{{ pago.pk }}{% endblock %}
+{% block titulo_barra %}Caja · Recibo{% endblock %}
+{% block estilos %}
+<style>
+  .ticket { max-width: 320px; font-family: ui-monospace, 'Courier New', monospace; font-size: .9rem; color: #000; }
+  .ticket hr { border-top: 1px dashed #000; opacity: 1; margin: .5rem 0; }
+  .comanda-cocina .item { font-size: 1.15rem; font-weight: 700; }
+  .etiqueta-copia { display: inline-block; border: 1px solid #000; padding: 0 .4rem; font-size: .75rem; }
+  @media print {
+    /* El ancho lo define el papel de la impresora térmica (58 u 80 mm). */
+    @page { margin: 2mm; }
+    body { background: #fff; }
+    main { padding: 0 !important; max-width: none !important; }
+    .ticket { max-width: none; width: 100%; box-shadow: none !important; padding: 0 !important; margin: 0 !important; border-radius: 0; }
+    /* Salto de página = corte del papel entre la copia del cliente y la de cocina. */
+    .corte { break-after: page; }
+  }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="d-flex justify-content-center gap-2 mb-3 d-print-none">
+  <a href="{% url 'caja' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Caja</a>
+  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+</div>
+
+{# --- Copia cliente --- #}
+<div class="card ticket mx-auto p-3 mb-4 {% if conf.imprime_comanda %}corte{% endif %}">
+  <div class="text-center">
+    {% if conf.logo %}<img src="{{ conf.logo.url }}" alt="" style="max-height: 60px; max-width: 70%; filter: grayscale(1)">{% endif %}
+    <div class="fw-bold fs-6">{{ conf.nombre }}</div>
+    {% if conf.direccion %}<div class="small">{{ conf.direccion }}</div>{% endif %}
+    {% if conf.telefono or conf.nit %}<div class="small">{% if conf.telefono %}Tel. {{ conf.telefono }}{% endif %}{% if conf.telefono and conf.nit %} · {% endif %}{% if conf.nit %}NIT {{ conf.nit }}{% endif %}</div>{% endif %}
+    <div class="mt-1">RECIBO N° {{ pago.pk|stringformat:"06d" }}</div>
+    <span class="etiqueta-copia">CLIENTE</span>
+  </div>
+  <hr>
+  <div>Fecha: {{ pago.creado|date:"d/m/Y H:i" }}</div>
+  <div>{{ pedido.destino }} · Pedido {{ pedido.pk }}</div>
+  {% if pedido.direccion %}<div>Dir.: {{ pedido.direccion }}</div>{% endif %}
+  {% if pedido.telefono %}<div>Tel.: {{ pedido.telefono }}</div>{% endif %}
+  {% if pedido.mesero %}<div>Atendió: {{ pedido.mesero.get_full_name|default:pedido.mesero.username }}</div>{% endif %}
+  <hr>
+  <table class="w-100">
+    {% for i in items_servir %}{% include 'restaurante/caja/_fila_recibo.html' %}{% endfor %}
+    {% if items_llevar %}
+    <tr><td colspan="3" class="pt-2 fw-bold">-- PARA LLEVAR --</td></tr>
+    {% for i in items_llevar %}{% include 'restaurante/caja/_fila_recibo.html' %}{% endfor %}
+    {% endif %}
+  </table>
+  {% if pago.costo_envio %}<div class="d-flex justify-content-between"><span>Envío</span><span>{{ pago.costo_envio|floatformat:2 }}</span></div>{% endif %}
+  <hr>
+  <div class="d-flex justify-content-between fw-bold fs-6"><span>TOTAL {{ conf.moneda }}</span><span>{{ pago.monto|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between"><span>Pago</span><span>{{ pago.get_metodo_display }}</span></div>
+  {% if pago.recibido is not None %}
+  <div class="d-flex justify-content-between"><span>Recibido</span><span>{{ pago.recibido|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between fw-bold"><span>Cambio</span><span>{{ pago.vuelto|floatformat:2 }}</span></div>
+  {% endif %}
+  {% with c=pago.cobrado_por|default:pago.turno.cajero %}{% if c %}<div>Cajero: {{ c.get_full_name|default:c.username }}</div>{% endif %}{% endwith %}
+  <hr>
+  <div class="text-center small">{{ conf.mensaje_recibo }}<br>Este documento no es una factura.</div>
+</div>
+
+{# --- Copia cocina (sin precios): solo si en Configuración la cocina trabaja con ticket impreso --- #}
+{% if conf.imprime_comanda %}
+<div class="card ticket comanda-cocina mx-auto p-3">
+  <div class="text-center">
+    <div class="fw-bold fs-5">COCINA</div>
+    <div>Pedido N° {{ pedido.pk|stringformat:"06d" }} · {{ pago.creado|date:"H:i" }}</div>
+    <div class="fw-bold fs-6">{{ pedido.destino }}</div>
+  </div>
+  <hr>
+  {% for i in items_servir %}
+  <div class="item">{{ i.cantidad }} x {{ i.plato.nombre }}</div>
+  {% if i.nota %}<div class="ps-3">» {{ i.nota }}</div>{% endif %}
+  {% endfor %}
+  {% if items_llevar %}
+  <div class="fw-bold mt-2">*** PARA LLEVAR ***</div>
+  {% for i in items_llevar %}
+  <div class="item">{{ i.cantidad }} x {{ i.plato.nombre }}</div>
+  {% if i.nota %}<div class="ps-3">» {{ i.nota }}</div>{% endif %}
+  {% endfor %}
+  {% endif %}
+  {% if pedido.notas %}<hr><div>Nota: {{ pedido.notas }}</div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if imprimir %}
+<script>
+  // Se imprime solo al cobrar y, al terminar, vuelve a Caja.
+  window.addEventListener('afterprint', () => location.href = "{% url 'caja' %}");
+  window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+</script>
+{% endif %}
+{% endblock %}

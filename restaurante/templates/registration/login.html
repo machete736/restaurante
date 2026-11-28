@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center align-items-center" style="min-height: 80vh">
+  <div class="col-12 col-sm-8 col-md-5 col-lg-4">
+    <div class="text-center mb-4">
+      {% if conf.logo %}<img src="{{ conf.logo.url }}" alt="Logo de {{ conf.nombre }}" style="max-height: 96px; max-width: 200px">{% else %}<i class="bi bi-fire text-marca" style="font-size: 3rem"></i>{% endif %}
+      <h1 class="h3 fw-bold mt-2">{{ conf.nombre }}</h1>
+      <p class="text-secondary">Ingresa con tu usuario</p>
+    </div>
+    <div class="card p-4">
+      {% if form.errors %}
+      <div class="alert alert-danger py-2">Usuario o contraseña incorrectos.</div>
+      {% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="form-floating mb-3">
+          <input type="text" class="form-control" id="id_username" name="username" placeholder="Usuario"
+                 autocomplete="username" autocapitalize="none" required autofocus>
+          <label for="id_username">Usuario</label>
+        </div>
+        <div class="form-floating mb-4">
+          <input type="password" class="form-control" id="id_password" name="password" placeholder="Contraseña"
+                 autocomplete="current-password" required>
+          <label for="id_password">Contraseña</label>
+        </div>
+        <button class="btn btn-primary btn-lg w-100" type="submit">Ingresar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+# Entorno y secretos
+venv/
+.env
+
+# Datos locales: nunca al repositorio
+db.sqlite3
+media/
+staticfiles/
+
+# Generados
+__pycache__/
+*.pyc
+graphify-out/

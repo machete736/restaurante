@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block titulo %}Usuarios{% endblock %}
+{% block titulo_barra %}Usuarios{% endblock %}
+{% block estilos %}
+<style>
+  .rol-Administrador { background: #1c1f26; } .rol-Mesero { background: #e8590c; }
+  .rol-Cocina { background: #2f9e44; } .rol-Caja { background: #1971c2; } .rol-Sin { background: #adb5bd; }
+  .usuario.inactivo { opacity: .55; }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-4">
+  <div class="me-auto">
+    <h1>Usuarios</h1>
+    <p>Personal del restaurante y su rol en el sistema.</p>
+  </div>
+  <input type="search" id="buscar" class="form-control" style="max-width: 15rem" placeholder="Buscar..." aria-label="Buscar usuario">
+  <a href="{% url 'usuario_nuevo' %}" class="btn btn-primary"><i class="bi bi-person-plus"></i> Nuevo usuario</a>
+</div>
+
+<div class="row g-3">
+  {% for u in usuarios %}
+  <div class="col-md-6 col-xl-4 item" data-buscar="{{ u.get_full_name|lower }} {{ u.username|lower }} {{ u.rol|lower }}">
+    <div class="card usuario p-3 h-100 {% if not u.is_active %}inactivo{% endif %}">
+      <div class="d-flex align-items-center gap-3">
+        <span class="avatar rol-{{ u.rol_clase }}" style="width:3rem;height:3rem;font-size:1.1rem">{{ u.first_name|default:u.username|first|upper }}{{ u.last_name|first|upper }}</span>
+        <div class="flex-grow-1" style="min-width:0">
+          <div class="fw-semibold text-truncate">{{ u.get_full_name|default:u.username }}</div>
+          <div class="small text-secondary text-truncate">@{{ u.username }}</div>
+        </div>
+        <a href="{% url 'usuario_editar' u.pk %}" class="btn btn-light btn-sm" aria-label="Editar {{ u.username }}"><i class="bi bi-pencil"></i></a>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-3 small">
+        <span class="badge rounded-pill text-bg-light border"><i class="bi bi-person-badge"></i> {{ u.rol }}</span>
+        {% if u.is_active %}
+        <span class="badge rounded-pill text-bg-success"><i class="bi bi-check-circle"></i> Activo</span>
+        {% else %}
+        <span class="badge rounded-pill text-bg-secondary"><i class="bi bi-slash-circle"></i> Inactivo</span>
+        {% endif %}
+        <span class="text-secondary ms-auto">{% if u.last_login %}Último ingreso: {{ u.last_login|date:"d/m H:i" }}{% else %}Nunca ingresó{% endif %}</span>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('buscar').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.item').forEach(el => el.hidden = q && !el.dataset.buscar.includes(q));
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block titulo %}Caja{% endblock %}
+{% block titulo_barra %}Caja{% endblock %}
+{% block contenido %}
+{% if turno %}
+<div class="card mb-3 overflow-hidden" style="border-left: 4px solid #2f9e44">
+  <div class="card-body d-flex flex-wrap align-items-center gap-3">
+    <span class="avatar" style="background:#2f9e44;width:3rem;height:3rem"><i class="bi bi-person-check fs-5"></i></span>
+    <div class="me-auto">
+      <div class="small text-secondary">Caja abierta por <strong class="text-body">{% if turno.cajero == user %}ti{% else %}{{ turno.cajero.get_full_name|default:turno.cajero.username }}{% endif %}</strong> desde las {{ turno.abierto_en|time:"H:i" }} · efectivo en caja <strong class="text-body precio">{{ conf.moneda }} {{ resumen.efectivo_esperado|floatformat:2 }}</strong></div>
+      <div class="fs-3 fw-bold precio">{{ conf.moneda }} {{ resumen.total|floatformat:2 }} <span class="fs-6 fw-normal text-secondary">recaudado en {{ resumen.n_pagos }} cobro{{ resumen.n_pagos|pluralize }}{% if resumen.egresos_caja %} · egresos de caja {{ conf.moneda }} {{ resumen.egresos_caja|floatformat:2 }}{% endif %}</span></div>
+      <div class="d-flex flex-wrap gap-3 small text-secondary">
+        {% for nombre, monto in resumen.por_metodo %}<span>{{ nombre }}: <strong class="text-body precio">{{ conf.moneda }} {{ monto|floatformat:2 }}</strong></span>{% endfor %}
+      </div>
+    </div>
+    {% if puede_cerrar %}
+    <a href="{% url 'cerrar_turno' %}" class="btn btn-dark"><i class="bi bi-scissors"></i> Cerrar caja (corte)</a>
+    {% else %}
+    <span class="small text-secondary text-end">Cobras en esta caja.<br>Solo quien la abrió o un administrador la cierra.</span>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card mb-3" style="border-left: 4px solid var(--marca)">
+  <form method="post" action="{% url 'abrir_turno' %}" class="card-body d-flex flex-wrap align-items-end gap-3" novalidate>
+    {% csrf_token %}
+    <div class="me-auto">
+      <div class="fw-semibold fs-5"><i class="bi bi-door-open text-marca"></i> La caja está cerrada: ábrela para empezar a cobrar</div>
+      <div class="small text-secondary">Todo lo que cobres quedará en tu corte de caja. Indica con cuánto efectivo empiezas.</div>
+    </div>
+    <div style="min-width: 12rem">
+      <label class="form-label small" for="{{ abrir_form.monto_inicial.id_for_label }}">{{ abrir_form.monto_inicial.label }}</label>
+      <div class="input-group"><span class="input-group-text">{{ conf.moneda }}</span>{{ abrir_form.monto_inicial }}</div>
+    </div>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-unlock"></i> Abrir caja</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="card p-3"><div class="small text-secondary">Pedidos por cobrar</div><div class="fs-3 fw-bold">{{ por_cobrar|length }}</div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card p-3"><div class="small text-secondary">Cobrado hoy</div><div class="fs-3 fw-bold precio">{{ conf.moneda }} {{ total_dia|floatformat:2 }}</div></div>
+  </div>
+  <div class="col-12 col-md-6 d-flex align-items-stretch">
+    <a href="{% url 'egresos' %}" class="card p-3 w-100 text-decoration-none text-body d-flex flex-row align-items-center gap-3 onda">
+      <span class="avatar" style="background:#e03131;width:3rem;height:3rem"><i class="bi bi-wallet2 fs-5"></i></span>
+      <span><span class="d-block fw-semibold">Registrar un egreso</span><span class="small text-secondary">Pagos a empleados, compras, servicios...</span></span>
+      <i class="bi bi-chevron-right ms-auto text-secondary"></i>
+    </a>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h2 class="h6 text-secondary text-uppercase mb-3">Por cobrar</h2>
+    {% for p in por_cobrar %}
+    <div class="d-flex flex-wrap align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+      <div class="me-auto">
+        <a href="{% url 'pedido' p.pk %}" class="fw-semibold text-body">{{ p.destino }}</a>
+        <div class="small text-secondary">#{{ p.pk }} · {{ p.items.all|length }} plato{{ p.items.all|length|pluralize }} · {{ p.creado|time:"H:i" }}{% if p.pagado %} · <span class="text-success">ya pagó {{ conf.moneda }} {{ p.pagado|floatformat:2 }}</span>{% endif %}</div>
+      </div>
+      <span class="fs-5 fw-bold precio me-2">{{ conf.moneda }} {{ p.saldo|floatformat:2 }}</span>
+      <a class="btn btn-primary {% if not turno %}disabled{% endif %}" href="{% url 'cobrar' p.pk %}" {% if not turno %}aria-disabled="true" title="Primero hay que abrir la caja"{% endif %}><i class="bi bi-cash-coin"></i> Cobrar</a>
+      {% if not p.pagos.all %}
+      <form method="post" action="{% url 'anular' p.pk %}" onsubmit="return confirm('¿Anular el pedido de {{ p.destino|escapejs }}? No se puede deshacer.')">
+        {% csrf_token %}
+        <button class="btn btn-outline-danger" aria-label="Anular pedido de {{ p.destino }}"><i class="bi bi-trash"></i></button>
+      </form>
+      {% endif %}
+    </div>
+    {% empty %}
+    <p class="text-secondary mb-0">No hay nada por cobrar.</p>
+    {% endfor %}
+  </div>
+</div>
+
+{% if pagados_en_mesa %}
+<div class="card mb-3">
+  <div class="card-body">
+    <h2 class="h6 text-secondary text-uppercase mb-3">Pagadas, todavía consumiendo</h2>
+    {% for p in pagados_en_mesa %}
+    <div class="d-flex flex-wrap align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+      <div class="me-auto">
+        <a href="{% url 'pedido' p.pk %}" class="fw-semibold text-body">{{ p.destino }}</a>
+        <div class="small text-secondary">Pagado {{ conf.moneda }} {{ p.pagado|floatformat:2 }} · si piden más, aparecerá en «Por cobrar»</div>
+      </div>
+      <form method="post" action="{% url 'liberar' p.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-dark"><i class="bi bi-door-open"></i> Liberar</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body">
+    <h2 class="h6 text-secondary text-uppercase mb-3">Cobros de hoy</h2>
+    {% for pago in pagos_hoy %}
+    <div class="d-flex align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+      <div class="me-auto">
+        <span class="fw-semibold">{{ pago.pedido.destino }}</span>
+        <div class="small text-secondary">Recibo #{{ pago.pk }} · {{ pago.creado|time:"H:i" }} · {{ pago.get_metodo_display }}</div>
+      </div>
+      <span class="precio">{{ conf.moneda }} {{ pago.monto|floatformat:2 }}</span>
+      <a class="btn btn-sm btn-light" href="{% url 'recibo' pago.pk %}" aria-label="Ver recibo #{{ pago.pk }}"><i class="bi bi-receipt"></i></a>
+    </div>
+    {% empty %}
+    <p class="text-secondary mb-0">Aún no hay cobros hoy.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

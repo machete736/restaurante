@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block titulo %}Cobrar {{ pedido.destino }}{% endblock %}
+{% block titulo_barra %}Caja · Cobrar{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <a href="{% url 'caja' %}" class="btn btn-light btn-sm" aria-label="Volver a caja"><i class="bi bi-arrow-left"></i></a>
+      <h1 class="h4 mb-0">Cobrar · {{ pedido.destino }}</h1>
+    </div>
+
+    {% if ya_pagados %}
+    <div class="alert alert-success py-2"><i class="bi bi-check2-circle"></i> Este pedido ya tiene {{ ya_pagados }} plato{{ ya_pagados|pluralize }} pagado{{ ya_pagados|pluralize }}. Aquí se cobra solo lo que falta.</div>
+    {% endif %}
+    {% if not items %}
+    <div class="card p-5 text-center">
+      <i class="bi bi-emoji-smile text-success" style="font-size: 2.5rem"></i>
+      <p class="fs-5 fw-semibold mt-2 mb-1">No hay nada pendiente de cobro</p>
+      <p class="text-secondary">Cuando agreguen más platos, aparecerán aquí.</p>
+      {% if es_mesa %}
+      <form method="post" action="{% url 'liberar' pedido.pk %}">{% csrf_token %}<button class="btn btn-dark"><i class="bi bi-door-open"></i> Liberar mesa</button></form>
+      {% endif %}
+    </div>
+    {% else %}
+    {% if sin_entregar %}
+    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle"></i> Hay {{ sin_entregar|length }} plato{{ sin_entregar|length|pluralize }} sin entregar todavía.</div>
+    {% endif %}
+
+    <div class="card mb-3">
+      <ul class="list-group list-group-flush">
+        {% for i in items %}
+        <li class="list-group-item d-flex gap-2">
+          <span class="text-secondary">{{ i.cantidad }}×</span>
+          <span class="me-auto">{{ i.plato.nombre }}{% if i.para_llevar %} <span class="badge text-bg-dark"><i class="bi bi-bag-check"></i> para llevar</span>{% endif %}</span>
+          <span class="precio">{{ conf.moneda }} {{ i.subtotal|floatformat:2 }}</span>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-secondary">Pedido vacío.</li>
+        {% endfor %}
+        {% if es_delivery %}
+        <li class="list-group-item d-flex gap-2"><span class="me-auto"><i class="bi bi-scooter"></i> Envío</span><span class="precio">{{ conf.moneda }} <span id="envio-txt">{{ form.costo_envio.value|floatformat:2 }}</span></span></li>
+        {% endif %}
+        <li class="list-group-item d-flex justify-content-between fs-4 fw-bold">
+          <span>A cobrar</span><span class="precio">{{ conf.moneda }} <span id="total-txt">{{ total|floatformat:2 }}</span></span>
+        </li>
+      </ul>
+    </div>
+
+    <form method="post" class="card p-3">
+      {% csrf_token %}
+      {% for i in items %}<input type="hidden" name="items" value="{{ i.pk }}">{% endfor %}
+      {% if es_delivery %}
+      <div class="mb-3">
+        <label for="envio" class="form-label fw-semibold">Costo de envío (recorrido)</label>
+        <div class="input-group input-group-lg">
+          <span class="input-group-text">{{ conf.moneda }}</span>
+          <input type="text" inputmode="decimal" data-solo="decimal" autocomplete="off" name="costo_envio" id="envio"
+                 value="{{ form.costo_envio.value|default_if_none:''|stringformat:'s' }}"
+                 class="form-control {% if form.costo_envio.errors %}is-invalid{% endif %}">
+          {% for e in form.costo_envio.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <div class="mb-3 fw-semibold">Método de pago</div>
+      <div class="d-flex gap-2 mb-3">
+        {% for valor, nombre in form.fields.metodo_pago.choices %}
+        <input type="radio" class="btn-check" name="metodo_pago" id="mp-{{ valor }}" value="{{ valor }}"
+               {% if form.metodo_pago.value == valor %}checked{% endif %} required>
+        <label class="btn btn-outline-dark flex-fill py-3" for="mp-{{ valor }}">
+          <i class="bi {% if valor == 'efectivo' %}bi-cash{% elif valor == 'qr' %}bi-qr-code{% else %}bi-credit-card{% endif %} d-block fs-4"></i>{{ nombre }}
+        </label>
+        {% endfor %}
+      </div>
+      <div id="efectivo" class="mb-3">
+        <label for="monto" class="form-label">Recibido (opcional, para calcular el cambio)</label>
+        <div class="input-group input-group-lg">
+          <span class="input-group-text">{{ conf.moneda }}</span>
+          <input type="text" inputmode="decimal" data-solo="decimal" autocomplete="off" name="monto_recibido" id="monto"
+                 value="{{ form.monto_recibido.value|default_if_none:'' }}"
+                 class="form-control {% if form.monto_recibido.errors %}is-invalid{% endif %}">
+          {% for e in form.monto_recibido.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="fs-4 fw-bold mt-2" id="cambio" hidden>Cambio: {{ conf.moneda }} <span></span></div>
+      </div>
+      {% if es_mesa %}
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" name="liberar" id="liberar" {% if form.liberar.value %}checked{% endif %}>
+        <label class="form-check-label" for="liberar">Liberar la mesa al cobrar <span class="text-secondary small">(desmárcalo si pagan antes y siguen consumiendo)</span></label>
+      </div>
+      {% endif %}
+      <button class="btn btn-primary btn-lg w-100">
+        <i class="bi bi-check-circle"></i> Confirmar cobro · {{ conf.moneda }} <span id="total-btn">{{ total|floatformat:2 }}</span>
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Solo ayuda visual; el servidor vuelve a validar que lo recibido cubra el total.
+  if (document.getElementById('monto')) {
+  const platos = {{ platos|stringformat:".2f" }};
+  const monto = document.getElementById('monto'), cambio = document.getElementById('cambio');
+  const envio = document.getElementById('envio');
+  const bs = n => n.toFixed(2).replace('.', ',');
+  const actualizar = () => {
+    const e = envio ? (parseFloat(envio.value) || 0) : 0, total = platos + e;
+    if (envio) document.getElementById('envio-txt').textContent = bs(e);
+    document.getElementById('total-txt').textContent = document.getElementById('total-btn').textContent = bs(total);
+    document.getElementById('efectivo').hidden = !document.getElementById('mp-efectivo').checked;
+    const v = parseFloat(monto.value);
+    cambio.hidden = isNaN(v);
+    cambio.querySelector('span').textContent = bs(v - total);
+    cambio.classList.toggle('text-danger', v < total);
+  };
+  document.querySelectorAll('[name=metodo_pago]').forEach(r => r.addEventListener('change', actualizar));
+  monto.addEventListener('input', actualizar);
+  envio?.addEventListener('input', actualizar);
+  actualizar();
+  }
+</script>
+{% endblock %}

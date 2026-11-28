@@ -1,0 +1,39 @@
+from django import forms
+
+SIN_NOMBRE = 'Sin nombre'
+
+# Qué caracteres acepta cada campo mientras se escribe (base.html filtra según data-solo).
+# El servidor valida igual con los validadores del modelo/formulario.
+SOLO = {
+    'telefono': 'telefono',
+    'first_name': 'letras', 'last_name': 'letras', 'cliente': 'letras',
+    'numero': 'numeros', 'capacidad': 'numeros', 'orden': 'numeros', 'cantidad': 'numeros',
+}
+
+
+class Estilo:
+    """Clases de Bootstrap y filtros de teclado para cualquier formulario."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nombre, campo in self.fields.items():
+            w = campo.widget
+            if isinstance(campo, forms.DecimalField):
+                campo.widget = w = forms.TextInput()
+                w.attrs.update({'inputmode': 'decimal', 'data-solo': 'decimal', 'autocomplete': 'off'})
+            elif isinstance(campo, forms.IntegerField):
+                campo.widget = w = forms.TextInput()
+                w.attrs.update({'inputmode': 'numeric', 'data-solo': 'numeros', 'autocomplete': 'off'})
+            if nombre in SOLO:
+                w.attrs['data-solo'] = SOLO[nombre]
+                if SOLO[nombre] == 'telefono':
+                    w.input_type = 'tel'
+                    w.attrs['inputmode'] = 'tel'
+            if isinstance(w, forms.CheckboxInput):
+                w.attrs['class'] = 'form-check-input'
+            elif isinstance(w, forms.Select):
+                w.attrs['class'] = 'form-select'
+            else:
+                w.attrs['class'] = 'form-control'
+            if isinstance(w, forms.Textarea):
+                w.attrs['rows'] = 3

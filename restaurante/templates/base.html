@@ -1,0 +1,310 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="{{ conf.color_lateral }}">
+  {% if conf.logo %}<link rel="icon" href="{{ conf.logo.url }}">{% endif %}
+  <title>{% block titulo %}{% endblock %} · {{ conf.nombre }}</title>
+  {# Recordar si el menú lateral estaba plegado, antes de pintar (evita parpadeo). #}
+  <script>try { if (localStorage.getItem('menu-mini') === '1') document.documentElement.classList.add('menu-mini'); } catch {}</script>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <style>
+    :root {
+      --marca: #e8590c; --marca-oscuro: #c2410c; --marca-suave: #fff4e6;
+      --lateral: #16181d; --lateral-hover: #23262e; --ancho-lateral: 248px; --ancho-mini: 76px;
+      --fondo: #f5f6fa; --borde: #e9ecef; --texto-suave: #6b7280;
+      --bs-body-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --bs-border-radius: .6rem;
+    }
+    body { background: var(--fondo); min-height: 100vh; color: #1f2937; }
+    .btn { border-radius: .65rem; font-weight: 500; }
+    .btn-primary {
+      --bs-btn-bg: var(--marca); --bs-btn-border-color: var(--marca);
+      --bs-btn-hover-bg: var(--marca-oscuro); --bs-btn-hover-border-color: var(--marca-oscuro);
+      --bs-btn-active-bg: var(--marca-oscuro); --bs-btn-active-border-color: var(--marca-oscuro);
+      --bs-btn-disabled-bg: var(--marca); --bs-btn-disabled-border-color: var(--marca);
+    }
+    .form-control, .form-select { border-radius: .65rem; padding: .6rem .85rem; border-color: #dee2e6; }
+    .form-control:focus, .form-select:focus { border-color: var(--marca); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--marca) 18%, transparent); }
+    .form-check-input:checked { background-color: var(--marca); border-color: var(--marca); }
+    .con-error .form-control, .con-error .form-select { border-color: var(--bs-danger); }
+    .text-marca { color: var(--marca); }
+    .card { border: 1px solid var(--borde); border-radius: 1rem; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+    .precio { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .encabezado h1 { font-size: 1.4rem; font-weight: 700; margin: 0; }
+    .encabezado p { color: var(--texto-suave); margin: .15rem 0 0; font-size: .9rem; }
+    .avatar { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .9rem; color: #fff; background: var(--marca); flex-shrink: 0; }
+
+    /* ---- Menú lateral ---- */
+    .lateral .offcanvas-md { --bs-offcanvas-width: var(--ancho-lateral); background: var(--lateral); color: #fff; }
+    .lateral .marca { display: flex; align-items: center; gap: .6rem; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.1rem; white-space: nowrap; overflow: hidden; }
+    .lateral .marca .logo { width: 2.2rem; height: 2.2rem; border-radius: .7rem; background: var(--marca); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .lateral .nav-link { color: #a8afbd; border-radius: .7rem; padding: .62rem .85rem; display: flex; gap: .85rem; align-items: center; white-space: nowrap; position: relative; }
+    .lateral .nav-link i { font-size: 1.15rem; width: 1.25rem; text-align: center; flex-shrink: 0; }
+    .lateral .nav-link:hover { color: #fff; background: var(--lateral-hover); }
+    .lateral .nav-link.active { color: #fff; background: var(--marca); box-shadow: 0 4px 14px color-mix(in srgb, var(--marca) 40%, transparent); }
+    .lateral .seccion { font-size: .68rem; letter-spacing: .09em; text-transform: uppercase; color: #6b7280; padding: 1.1rem .85rem .35rem; white-space: nowrap; }
+    @media (min-width: 768px) {
+      .lateral { width: var(--ancho-lateral); flex-shrink: 0; background: var(--lateral); transition: width .2s ease; }
+      .lateral .offcanvas-md { position: sticky; top: 0; height: 100vh; }
+      .menu-mini .lateral { width: var(--ancho-mini); }
+      .menu-mini .lateral .etiqueta, .menu-mini .lateral .seccion { display: none; }
+      .menu-mini .lateral .nav-link { justify-content: center; padding: .7rem 0; }
+      .menu-mini .lateral .marca { justify-content: center; }
+      .menu-mini .lateral nav { padding-left: .6rem !important; padding-right: .6rem !important; }
+    }
+    @media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }
+
+    /* ---- Barra superior ---- */
+    .barra-superior { background: rgba(255,255,255,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--borde); z-index: 1020; }
+    .barra-superior .btn-icono { width: 2.4rem; height: 2.4rem; display: inline-flex; align-items: center; justify-content: center; border-radius: .7rem; color: #374151; font-size: 1.3rem; }
+    .barra-superior .btn-icono:hover { background: #f1f3f5; }
+    .barra-superior .titulo { font-weight: 600; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .reloj { font-variant-numeric: tabular-nums; color: var(--texto-suave); font-size: .9rem; }
+
+    /* ---- Animaciones ---- */
+    main { animation: entrar .35s ease-out; }
+    @keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
+    .card { transition: box-shadow .2s, transform .2s; }
+    .btn { position: relative; overflow: hidden; transition: transform .08s, background-color .15s, box-shadow .15s; }
+    .btn:active { transform: scale(.96); }
+    /* Onda al tocar (se agrega desde JS en cualquier elemento con .onda, botones incluidos). */
+    .onda-efecto { position: absolute; border-radius: 50%; background: currentColor; opacity: .25; transform: scale(0); animation: onda .55s ease-out; pointer-events: none; }
+    @keyframes onda { to { transform: scale(2.6); opacity: 0; } }
+
+    /* ---- Notificaciones ---- */
+    .avisos { position: fixed; top: 4.2rem; right: 1rem; z-index: 1090; display: flex; flex-direction: column; gap: .5rem; width: min(360px, calc(100vw - 2rem)); }
+    .aviso-t { display: flex; align-items: flex-start; gap: .7rem; background: #fff; border-radius: .9rem; padding: .8rem 1rem; box-shadow: 0 10px 30px rgba(16,24,40,.18); border-left: 4px solid var(--c, #1971c2); animation: aviso-in .35s cubic-bezier(.2,.9,.3,1.2); }
+    .aviso-t.saliendo { animation: aviso-out .3s ease-in forwards; }
+    .aviso-t i { color: var(--c, #1971c2); font-size: 1.2rem; }
+    .aviso-t.success { --c: #2f9e44; } .aviso-t.danger { --c: #e03131; } .aviso-t.warning { --c: #f08c00; } .aviso-t.info { --c: #1971c2; }
+    @keyframes aviso-in { from { opacity: 0; transform: translateX(110%); } }
+    @keyframes aviso-out { to { opacity: 0; transform: translateX(110%); } }
+    @media (prefers-reduced-motion: reduce) {
+      main, .aviso-t, .aviso-t.saliendo, .onda-efecto { animation: none; }
+      .btn:active { transform: none; }
+    }
+  </style>
+  {# Colores elegidos en Configuración (los tonos derivados se calculan solos). #}
+  <style>
+    :root {
+      --marca: {{ conf.color_principal }}; --lateral: {{ conf.color_lateral }};
+      --marca-oscuro: color-mix(in srgb, var(--marca) 80%, black);
+      --marca-suave: color-mix(in srgb, var(--marca) 10%, white);
+      --lateral-hover: color-mix(in srgb, var(--lateral) 85%, white);
+    }
+    .lateral .marca .logo img { width: 100%; height: 100%; object-fit: contain; border-radius: .7rem; background: #fff; }
+
+    /* Gráficos de una sola serie (reportes, egresos): barras de máx. 24px, punta redondeada de 4px. */
+    .fila-barra { display: grid; grid-template-columns: minmax(6rem, 36%) 1fr auto; gap: .6rem; align-items: center; padding: .3rem 0; }
+    .fila-barra .pista { height: 12px; }
+    .fila-barra .relleno { height: 100%; background: var(--marca); border-radius: 0 4px 4px 0; min-width: 2px; }
+    .fila-barra .nombre { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fila-barra .monto { font-size: .85rem; color: #495057; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .columnas { display: grid; gap: .2rem; height: 190px; align-items: end; border-bottom: 1px solid #e9ecef; }
+    .columnas .col-c { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; outline: none; }
+    .columnas .barra { width: min(24px, 75%); background: var(--marca); border-radius: 4px 4px 0 0; min-height: 2px; }
+    .columnas .tip { position: absolute; bottom: calc(100% - 1rem); left: 50%; transform: translateX(-50%); background: #1c1f26; color: #fff; font-size: .78rem; border-radius: .4rem; padding: .3rem .5rem; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s; z-index: 2; }
+    .columnas .col-c:hover .tip, .columnas .col-c:focus .tip { opacity: 1; }
+    .columnas .col-c:hover .barra, .columnas .col-c:focus .barra { filter: brightness(.9); }
+    .etiquetas-c { display: grid; gap: .2rem; font-size: .7rem; color: #6c757d; text-align: center; padding-top: .3rem; }
+    /* Etapas de entrega (delivery / para llevar) */
+    .etapa-nuevo { background: #e9ecef; color: #495057; } .etapa-preparando { background: #fff3bf; color: #8f5b00; }
+    .etapa-listo { background: #d3f9d8; color: #2b8a3e; } .etapa-en_camino { background: #d0ebff; color: #1864ab; }
+    .etapa-entregado { background: #e9ecef; color: #868e96; }
+    .etiquetas-c span { white-space: nowrap; overflow: visible; display: flex; justify-content: center; }
+  </style>
+  {% block estilos %}{% endblock %}
+</head>
+<body>
+<div class="d-flex">
+  {% if user.is_authenticated %}
+  {% with url=request.resolver_match.url_name %}
+  <aside class="lateral d-print-none">
+    <div class="offcanvas-md offcanvas-start d-flex flex-column" tabindex="-1" id="menu" aria-labelledby="menu-titulo">
+      <div class="d-flex align-items-center justify-content-between px-3 pt-3 pb-2">
+        <a class="marca" id="menu-titulo" href="{% url 'inicio' %}">
+          <span class="logo">{% if conf.logo %}<img src="{{ conf.logo.url }}" alt="">{% else %}<i class="bi bi-fire"></i>{% endif %}</span><span class="etiqueta">{{ conf.nombre }}</span>
+        </a>
+        <button type="button" class="btn-close btn-close-white d-md-none" data-bs-dismiss="offcanvas" data-bs-target="#menu" aria-label="Cerrar menú"></button>
+      </div>
+      <nav class="nav flex-column px-2 flex-grow-1 overflow-auto pb-3">
+        {% if user.is_staff %}
+        <a class="nav-link {% if url == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}" title="Dashboard"><i class="bi bi-speedometer2"></i><span class="etiqueta">Dashboard</span></a>
+        {% endif %}
+        <div class="seccion">Operación</div>
+        {% if 'Mesero' in roles or 'Caja' in roles %}
+        <a class="nav-link {% if url == 'mesas' or url == 'pedido' %}active{% endif %}" href="{% url 'mesas' %}" title="Mesas"><i class="bi bi-grid-3x3-gap"></i><span class="etiqueta">Mesas</span></a>
+        <a class="nav-link {% if url == 'entregas' or url == 'nuevo_pedido' %}active{% endif %}" href="{% url 'entregas' %}" title="Delivery y para llevar"><i class="bi bi-scooter"></i><span class="etiqueta">Delivery y para llevar</span></a>
+        <a class="nav-link {% if url == 'reservas' or url == 'reserva_nueva' or url == 'reserva_editar' %}active{% endif %}" href="{% url 'reservas' %}" title="Reservas"><i class="bi bi-calendar-check"></i><span class="etiqueta">Reservas</span></a>
+        {% endif %}
+        {% if 'Cocina' in roles and conf.usa_pantalla %}
+        <a class="nav-link {% if url == 'cocina' %}active{% endif %}" href="{% url 'cocina' %}" title="Cocina"><i class="bi bi-egg-fried"></i><span class="etiqueta">Cocina</span></a>
+        {% endif %}
+        {% if 'Caja' in roles %}
+        <a class="nav-link {% if url == 'caja' or url == 'cobrar' or url == 'recibo' or url == 'cerrar_turno' or url == 'corte' %}active{% endif %}" href="{% url 'caja' %}" title="Caja"><i class="bi bi-cash-coin"></i><span class="etiqueta">Caja</span></a>
+        <a class="nav-link {% if url == 'egresos' %}active{% endif %}" href="{% url 'egresos' %}" title="Egresos"><i class="bi bi-wallet2"></i><span class="etiqueta">Egresos</span></a>
+        {% endif %}
+        {% if user.is_staff %}
+        <div class="seccion">Administración</div>
+        <a class="nav-link {% if url == 'reportes' %}active{% endif %}" href="{% url 'reportes' %}" title="Reportes"><i class="bi bi-bar-chart-line"></i><span class="etiqueta">Reportes</span></a>
+        <a class="nav-link {% if url == 'platos_gestion' or url == 'plato_nuevo' or url == 'plato_editar' %}active{% endif %}" href="{% url 'platos_gestion' %}" title="Platos"><i class="bi bi-book"></i><span class="etiqueta">Platos y carta</span></a>
+        <a class="nav-link {% if url == 'mesas_gestion' or url == 'mesa_nueva' or url == 'mesa_editar' %}active{% endif %}" href="{% url 'mesas_gestion' %}" title="Mesas del salón"><i class="bi bi-layout-wtf"></i><span class="etiqueta">Mesas del salón</span></a>
+        <a class="nav-link {% if url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar' %}active{% endif %}" href="{% url 'usuarios' %}" title="Usuarios"><i class="bi bi-people"></i><span class="etiqueta">Usuarios</span></a>
+        <a class="nav-link {% if url == 'turnos' %}active{% endif %}" href="{% url 'turnos' %}" title="Cortes de caja"><i class="bi bi-clipboard-data"></i><span class="etiqueta">Cortes de caja</span></a>
+        <a class="nav-link {% if url == 'configuracion' %}active{% endif %}" href="{% url 'configuracion' %}" title="Configuración"><i class="bi bi-gear"></i><span class="etiqueta">Configuración</span></a>
+        {% endif %}
+      </nav>
+    </div>
+  </aside>
+  {% endwith %}
+  {% endif %}
+
+  <div class="flex-grow-1 d-flex flex-column" style="min-width: 0; min-height: 100vh">
+    {% if user.is_authenticated %}
+    <header class="barra-superior sticky-top d-print-none d-flex align-items-center gap-2 px-2 px-md-3 py-2">
+      <button class="btn btn-icono d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu" aria-controls="menu" aria-label="Abrir menú"><i class="bi bi-list"></i></button>
+      <button class="btn btn-icono d-none d-md-inline-flex" type="button" id="plegar-menu" aria-label="Plegar o desplegar el menú" title="Plegar menú"><i class="bi bi-layout-sidebar"></i></button>
+      <span class="titulo me-auto">{% block titulo_barra %}{% endblock %}</span>
+      <span class="reloj d-none d-sm-inline" id="reloj"></span>
+      <div class="dropdown">
+        <button class="btn d-flex align-items-center gap-2 px-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de usuario">
+          <span class="avatar">{{ user.first_name|default:user.username|first|upper }}</span>
+          <span class="d-none d-lg-block text-start lh-sm">
+            <span class="d-block fw-semibold small">{{ user.get_full_name|default:user.username }}</span>
+            <span class="d-block text-secondary" style="font-size: .75rem">{% if user.is_staff %}Administrador{% else %}{{ roles|join:", " }}{% endif %}</span>
+          </span>
+          <i class="bi bi-chevron-down small text-secondary"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+          <li class="px-3 py-2 small text-secondary">{{ user.username }}</li>
+          {% if 'Caja' in roles %}<li><a class="dropdown-item" href="{% url 'caja' %}"><i class="bi bi-cash-coin me-2"></i>Caja</a></li>{% endif %}
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    </header>
+    {% endif %}
+
+    <main class="container-xl py-3 py-md-4 flex-grow-1 {% block main_clase %}{% endblock %}">
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{# Notificaciones flotantes: mensajes del servidor + window.notificar() desde JS #}
+<div class="avisos d-print-none" id="avisos" role="status" aria-live="polite">
+  {% for m in messages %}<div class="aviso-t {{ m.tags }}" data-mensaje><i class="bi bi-info-circle-fill"></i><div>{{ m }}</div></div>{% endfor %}
+</div>
+
+{% if abrir_caja_form %}
+<div class="modal fade" id="modal-abrir-caja" tabindex="-1" aria-labelledby="titulo-abrir-caja" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'abrir_turno' %}" class="modal-content border-0 rounded-4 overflow-hidden" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="siguiente" value="{{ request.get_full_path }}">
+      <div class="p-4 text-center" style="background: linear-gradient(135deg, var(--marca), #f59f00); color: #fff">
+        <i class="bi bi-cash-stack" style="font-size: 2.6rem"></i>
+        <h2 class="h4 fw-bold mt-2 mb-0" id="titulo-abrir-caja">¡Hola, {{ user.first_name|default:user.username }}! Abre tu caja</h2>
+        <p class="mb-0 opacity-75">Todo lo que cobres y pagues entra en tu corte de caja.</p>
+      </div>
+      <div class="modal-body p-4">
+        <label class="form-label fw-medium" for="{{ abrir_caja_form.monto_inicial.id_for_label }}">¿Con cuánto efectivo empiezas?</label>
+        <div class="input-group input-group-lg"><span class="input-group-text">{{ conf.moneda }}</span>{{ abrir_caja_form.monto_inicial }}</div>
+      </div>
+      <div class="modal-footer border-0 px-4 pb-4 pt-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Ahora no</button>
+        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-unlock"></i> Abrir caja</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script>
+  // Plegar el menú lateral a un costado (solo iconos) y recordarlo.
+  document.getElementById('plegar-menu')?.addEventListener('click', () => {
+    const mini = document.documentElement.classList.toggle('menu-mini');
+    try { localStorage.setItem('menu-mini', mini ? '1' : '0'); } catch {}
+  });
+
+  // Reloj de la barra superior.
+  const reloj = document.getElementById('reloj');
+  const tic = () => reloj && (reloj.textContent = new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }));
+  tic(); setInterval(tic, 15000);
+
+  // Campos con data-solo: impide escribir caracteres no permitidos (el servidor valida igual).
+  const filtros = {
+    numeros: v => v.replace(/\D/g, ''),
+    telefono: v => v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''),
+    letras: v => v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]/g, ''),
+    decimal: v => {
+      v = v.replace(/,/g, '.').replace(/[^\d.]/g, '');
+      const i = v.indexOf('.');
+      return i < 0 ? v : v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2);
+    },
+  };
+  document.addEventListener('input', e => {
+    const f = filtros[e.target.dataset?.solo];
+    if (!f) return;
+    const limpio = f(e.target.value);
+    if (limpio !== e.target.value) {
+      e.target.value = limpio;
+      e.target.classList.add('is-invalid');
+      setTimeout(() => e.target.classList.remove('is-invalid'), 600);
+    }
+  });
+
+  // Notificaciones: window.notificar('texto', 'success' | 'danger' | 'warning' | 'info').
+  const ICONOS = { success: 'bi-check-circle-fill', danger: 'bi-x-octagon-fill', warning: 'bi-exclamation-triangle-fill', info: 'bi-info-circle-fill' };
+  const programarCierre = el => setTimeout(() => {
+    el.classList.add('saliendo');
+    el.addEventListener('animationend', () => el.remove(), { once: true });
+    setTimeout(() => el.remove(), 400);  // por si no hay animación
+  }, 4000);
+  window.notificar = (texto, tipo = 'info') => {
+    const el = document.createElement('div');
+    el.className = `aviso-t ${tipo}`;
+    el.innerHTML = `<i class="bi ${ICONOS[tipo] || ICONOS.info}"></i><div></div>`;
+    el.lastChild.textContent = texto;
+    document.getElementById('avisos').append(el);
+    programarCierre(el);
+  };
+  document.querySelectorAll('[data-mensaje]').forEach(el => {
+    const tipo = [...el.classList].find(c => ICONOS[c]) || 'info';
+    el.firstChild.className = `bi ${ICONOS[tipo]}`;
+    programarCierre(el);
+  });
+
+  // Onda al tocar botones, mesas y fotos de platos.
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.btn, .onda');
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height);
+    const o = document.createElement('span');
+    o.className = 'onda-efecto';
+    Object.assign(o.style, { width: `${d}px`, height: `${d}px`, left: `${e.clientX - r.left - d / 2}px`, top: `${e.clientY - r.top - d / 2}px` });
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    el.style.overflow = 'hidden';
+    el.append(o);
+    o.addEventListener('animationend', () => o.remove());
+  });
+
+  // Al iniciar sesión: ofrecer abrir la caja.
+  const modalCaja = document.getElementById('modal-abrir-caja');
+  if (modalCaja) {
+    bootstrap.Modal.getOrCreateInstance(modalCaja).show();
+    modalCaja.addEventListener('shown.bs.modal', () => modalCaja.querySelector('input[name=monto_inicial]').focus());
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

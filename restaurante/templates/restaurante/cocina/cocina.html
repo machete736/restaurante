@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Cocina{% endblock %}
+{% block titulo_barra %}Cocina{% endblock %}
+{% block estilos %}
+<style>
+  .comanda { border-top: 5px solid #2f9e44; }
+  .comanda.atencion { border-top-color: #f08c00; }
+  .comanda.demorada { border-top-color: #e03131; }
+  .comanda .espera { background: #ebfbee; color: #2b8a3e; }
+  .comanda.atencion .espera { background: #fff4e6; color: #d9480f; }
+  .comanda.demorada .espera { background: #ffe3e3; color: #c92a2a; animation: parpadeo 1s steps(2) infinite; }
+  @keyframes parpadeo { 50% { opacity: .55; } }
+  .comanda .cantidad { font-size: 1.4rem; font-weight: 700; min-width: 2.5rem; }
+  .comanda .item { font-size: 1.1rem; }
+  .comanda-col.nueva .comanda { animation: llega .7s cubic-bezier(.2,.9,.3,1.3); box-shadow: 0 0 0 4px rgba(232,89,12,.45); }
+  @keyframes llega { from { opacity: 0; transform: translateY(-24px) scale(.95); } }
+  .comanda-col.saliendo { animation: sale .45s ease-in forwards; }
+  @keyframes sale { to { opacity: 0; transform: scale(.9) translateX(40px); } }
+  .sonido { cursor: pointer; }
+  .sonido.activo { background: #ebfbee !important; color: #2b8a3e !important; border-color: #b2f2bb !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .comanda.demorada .espera, .comanda-col.nueva .comanda, .comanda-col.saliendo { animation: none; }
+  }
+  @media print {
+    body * { visibility: hidden; }
+    .imprimiendo, .imprimiendo * { visibility: visible; }
+    .imprimiendo { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none !important; border: 0 !important; font-family: ui-monospace, monospace; }
+    .imprimiendo .badge, .imprimiendo form, .imprimiendo .imprimir { display: none !important; }
+  }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto">
+    <h1>Cocina</h1>
+    <p><span id="n-pendientes">{{ pedidos|length }}</span> comanda{{ pedidos|length|pluralize }} en preparación · verde a tiempo, naranja +{{ conf.cocina_alerta }} min, rojo +{{ conf.cocina_demora }} min</p>
+  </div>
+  <button type="button" class="btn btn-light border sonido" id="btn-sonido"><i class="bi bi-volume-mute"></i> Toca para activar el sonido</button>
+</div>
+{% include 'restaurante/cocina/_comandas.html' %}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'restaurante/sonido.js' %}"></script>
+<script>
+  const URL_ESTADO = "{% url 'cocina_estado' %}", URL_PARCIAL = "{% url 'cocina' %}?parcial=1";
+  let marca = +document.getElementById('comandas').dataset.marca;
+  const btnSonido = document.getElementById('btn-sonido');
+
+  // Indicador del sonido (el navegador exige un toque antes de poder sonar).
+  const pintarSonido = () => {
+    const on = window.sonidoActivo();
+    btnSonido.classList.toggle('activo', on);
+    btnSonido.innerHTML = on ? '<i class="bi bi-volume-up-fill"></i> Sonido activado' : '<i class="bi bi-volume-mute"></i> Toca para activar el sonido';
+  };
+  document.addEventListener('sonido-listo', () => setTimeout(pintarSonido, 50));
+  btnSonido.addEventListener('click', () => setTimeout(() => window.sonar('listo'), 80));
+
+  // Refrescar las comandas sin recargar la página (así el sonido sigue activo).
+  async function refrescar(nuevas = false) {
+    const r = await fetch(URL_PARCIAL, { headers: { 'X-Requested-With': 'fetch' } });
+    if (!r.ok) return;
+    const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+    const grid = doc.getElementById('comandas');
+    const antes = new Set([...document.querySelectorAll('.comanda-col')].map(e => e.dataset.pedido));
+    document.getElementById('comandas').replaceWith(grid);
+    grid.querySelectorAll('.comanda-col').forEach(c => { if (!antes.has(c.dataset.pedido) && nuevas) c.classList.add('nueva'); });
+    document.getElementById('n-pendientes').textContent = grid.querySelectorAll('.comanda-col').length;
+    marca = Math.max(marca, +grid.dataset.marca);
+  }
+
+  // Cada 5 s: ¿llegó algo nuevo? -> campana + aviso + comandas actualizadas.
+  setInterval(async () => {
+    try {
+      const r = await fetch(URL_ESTADO);
+      if (!r.ok) return;
+      const estado = await r.json();
+      if (estado.marca > marca) {
+        const sono = window.sonar('pedido');
+        notificar(sono ? '¡Nuevo pedido en cocina!' : '¡Nuevo pedido! (toca la pantalla para activar el sonido)', 'warning');
+        await refrescar(true);
+      } else if (estado.pendientes !== document.querySelectorAll('.comanda-col').length) {
+        await refrescar();
+      }
+    } catch {}
+  }, 5000);
+  // Actualiza los colores de espera cada minuto.
+  setInterval(() => refrescar().catch(() => {}), 60000);
+
+  // "Listo" e "Imprimir" (delegados: las comandas se reemplazan al refrescar).
+  document.addEventListener('submit', async e => {
+    const form = e.target.closest('.js-listo');
+    if (!form) return;
+    e.preventDefault();
+    const col = form.closest('.comanda-col');
+    form.querySelector('button').disabled = true;
+    try {
+      const r = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'fetch' } });
+      if (!r.ok) throw new Error(r.status);
+      col.classList.add('saliendo');
+      setTimeout(() => refrescar(), 450);
+      notificar('Marcado como listo. El mesero ya lo ve.', 'success');
+    } catch {
+      form.querySelector('button').disabled = false;
+      notificar('No se pudo marcar. Revisa la conexión.', 'danger');
+    }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.imprimir');
+    if (!b) return;
+    const card = b.closest('.comanda');
+    card.classList.add('imprimiendo');
+    window.print();
+    card.classList.remove('imprimiendo');
+  });
+</script>
+{% endblock %}

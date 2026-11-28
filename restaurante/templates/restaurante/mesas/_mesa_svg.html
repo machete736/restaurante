@@ -1,0 +1,52 @@
+{# Mesa vista desde arriba: madera, sillas con cojín del color del estado (--c) y vajilla si está ocupada. #}
+<svg viewBox="0 0 160 130" class="mesa-svg" aria-hidden="true">
+  <ellipse cx="80" cy="118" rx="58" ry="6" fill="#000" opacity=".07"/>
+  {% if mesa.capacidad <= 2 %}
+  <g class="sillas">
+    <rect x="66" y="4" width="28" height="18" rx="7" fill="url(#silla)"/><rect x="70" y="8" width="20" height="11" rx="5" class="cojin"/>
+    <rect x="66" y="108" width="28" height="18" rx="7" fill="url(#silla)"/><rect x="70" y="111" width="20" height="11" rx="5" class="cojin"/>
+  </g>
+  <rect x="48" y="26" width="64" height="78" rx="10" fill="url(#madera)" filter="url(#sombra)" class="tablero"/>
+  <path d="M54 40 q26 4 52 0 M54 62 q26 -4 52 0 M54 84 q26 4 52 0" stroke="#7a4a26" stroke-width=".6" fill="none" opacity=".35"/>
+  {% include 'restaurante/mesas/_plato_svg.html' with x=80 y=40 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=80 y=90 %}
+  {% elif mesa.capacidad <= 4 %}
+  <g class="sillas">
+    <rect x="66" y="2" width="28" height="18" rx="7" fill="url(#silla)"/><rect x="70" y="6" width="20" height="11" rx="5" class="cojin"/>
+    <rect x="66" y="110" width="28" height="18" rx="7" fill="url(#silla)"/><rect x="70" y="113" width="20" height="11" rx="5" class="cojin"/>
+    <rect x="12" y="51" width="18" height="28" rx="7" fill="url(#silla)"/><rect x="15" y="55" width="11" height="20" rx="5" class="cojin"/>
+    <rect x="130" y="51" width="18" height="28" rx="7" fill="url(#silla)"/><rect x="134" y="55" width="11" height="20" rx="5" class="cojin"/>
+  </g>
+  <rect x="36" y="24" width="88" height="82" rx="12" fill="url(#madera)" filter="url(#sombra)" class="tablero"/>
+  <path d="M42 42 q38 5 76 0 M42 65 q38 -5 76 0 M42 88 q38 5 76 0" stroke="#7a4a26" stroke-width=".6" fill="none" opacity=".35"/>
+  {% include 'restaurante/mesas/_plato_svg.html' with x=80 y=38 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=80 y=92 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=50 y=65 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=110 y=65 %}
+  {% else %}
+  <g class="sillas">
+    <rect x="28" y="2" width="26" height="18" rx="7" fill="url(#silla)"/><rect x="32" y="6" width="18" height="11" rx="5" class="cojin"/>
+    <rect x="67" y="2" width="26" height="18" rx="7" fill="url(#silla)"/><rect x="71" y="6" width="18" height="11" rx="5" class="cojin"/>
+    <rect x="106" y="2" width="26" height="18" rx="7" fill="url(#silla)"/><rect x="110" y="6" width="18" height="11" rx="5" class="cojin"/>
+    <rect x="28" y="110" width="26" height="18" rx="7" fill="url(#silla)"/><rect x="32" y="113" width="18" height="11" rx="5" class="cojin"/>
+    <rect x="67" y="110" width="26" height="18" rx="7" fill="url(#silla)"/><rect x="71" y="113" width="18" height="11" rx="5" class="cojin"/>
+    <rect x="106" y="110" width="26" height="18" rx="7" fill="url(#silla)"/><rect x="110" y="113" width="18" height="11" rx="5" class="cojin"/>
+    {% if mesa.capacidad > 6 %}
+    <rect x="0" y="51" width="16" height="28" rx="7" fill="url(#silla)"/><rect x="3" y="55" width="10" height="20" rx="5" class="cojin"/>
+    <rect x="144" y="51" width="16" height="28" rx="7" fill="url(#silla)"/><rect x="147" y="55" width="10" height="20" rx="5" class="cojin"/>
+    {% endif %}
+  </g>
+  <rect x="18" y="24" width="124" height="82" rx="12" fill="url(#madera)" filter="url(#sombra)" class="tablero"/>
+  <path d="M24 42 q56 5 112 0 M24 65 q56 -5 112 0 M24 88 q56 5 112 0" stroke="#7a4a26" stroke-width=".6" fill="none" opacity=".35"/>
+  {% include 'restaurante/mesas/_plato_svg.html' with x=41 y=38 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=80 y=38 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=119 y=38 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=41 y=92 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=80 y=92 %}
+  {% include 'restaurante/mesas/_plato_svg.html' with x=119 y=92 %}
+  {% endif %}
+  <g class="placa">
+    <circle cx="80" cy="65" r="14" fill="#fff" stroke-width="3" class="aro"/>
+    <text x="80" y="65" text-anchor="middle" dominant-baseline="central" class="numero-mesa">{{ mesa.numero }}</text>
+  </g>
+</svg>

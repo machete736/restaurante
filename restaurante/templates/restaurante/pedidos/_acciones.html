@@ -1,0 +1,25 @@
+<div class="d-flex flex-wrap gap-2">
+  {% if hay_listos %}
+  <form method="post" action="{% url 'marcar_entregado' pedido.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-success"><i class="bi bi-check2-all"></i> Entregado</button>
+  </form>
+  {% endif %}
+  {% if abierto %}
+  <form method="post" action="{% url 'enviar_a_cocina' pedido.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-primary" {% if not hay_pendientes %}disabled{% endif %}><i class="bi bi-send"></i> Enviar a cocina</button>
+  </form>
+  {% if 'Caja' in roles and saldo > 0 %}
+  <a class="btn btn-outline-dark" href="{% url 'cobrar' pedido.pk %}"><i class="bi bi-cash-coin"></i> {% if pagado %}Cobrar saldo{% else %}Cobrar{% endif %}</a>
+  {% endif %}
+  {% if pedido.tipo == 'mesa' %}
+  {% if pagado and saldo <= 0 %}
+  <form method="post" action="{% url 'liberar' pedido.pk %}" onsubmit="return confirm('¿Los clientes ya se fueron? La mesa quedará libre.')">
+    {% csrf_token %}
+    <button class="btn btn-dark"><i class="bi bi-door-open"></i> Liberar mesa</button>
+  </form>
+  {% endif %}
+  {% endif %}
+  {% endif %}
+</div>

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block titulo %}Sin acceso{% endblock %}
+{% block titulo_barra %}Sin acceso{% endblock %}
+{% block contenido %}
+<div class="text-center py-5">
+  <i class="bi bi-shield-lock text-secondary" style="font-size: 3.5rem"></i>
+  <h1 class="h4 mt-3">No tienes acceso a esta sección</h1>
+  <p class="text-secondary">Si crees que es un error, pide al administrador que te asigne un rol (Mesero, Cocina o Caja).</p>
+  <a class="btn btn-outline-secondary" href="{% url 'inicio' %}">Volver al inicio</a>
+</div>
+{% endblock %}

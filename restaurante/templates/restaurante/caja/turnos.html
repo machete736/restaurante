@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block titulo %}Cortes de caja{% endblock %}
+{% block titulo_barra %}Cortes de caja{% endblock %}
+{% block contenido %}
+<div class="encabezado mb-4">
+  <h1>Cortes de caja</h1>
+  <p>Lo recaudado en cada turno de caja y si el efectivo contado cuadró.</p>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="small text-secondary">
+        <tr><th>Cajero</th><th>Turno</th><th class="text-end">Cobros</th><th class="text-end">Recaudado</th><th class="text-end">Efectivo esperado</th><th class="text-end">Contado</th><th class="text-end">Diferencia</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for t, r in turnos %}
+        <tr>
+          <td><span class="fw-semibold">{{ t.cajero.get_full_name|default:t.cajero.username }}</span></td>
+          <td class="small">
+            {{ t.abierto_en|date:"d/m H:i" }} → {% if t.cerrado_en %}{{ t.cerrado_en|date:"H:i" }}{% else %}<span class="badge text-bg-success">Abierto</span>{% endif %}
+          </td>
+          <td class="text-end">{{ r.n_pagos }}</td>
+          <td class="text-end precio fw-semibold">{{ conf.moneda }} {{ r.total|floatformat:2 }}</td>
+          <td class="text-end precio">{{ conf.moneda }} {{ r.efectivo_esperado|floatformat:2 }}</td>
+          <td class="text-end precio">{% if t.monto_contado is not None %}{{ conf.moneda }} {{ t.monto_contado|floatformat:2 }}{% else %}—{% endif %}</td>
+          <td class="text-end precio">
+            {% if r.diferencia is None %}—
+            {% elif r.diferencia == 0 %}<span class="text-success"><i class="bi bi-check-circle-fill"></i> Cuadra</span>
+            {% elif r.diferencia > 0 %}<span class="text-primary"><i class="bi bi-plus-circle-fill"></i> Sobra {{ conf.moneda }} {{ r.diferencia|floatformat:2 }}</span>
+            {% else %}<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> Falta {{ conf.moneda }} {{ r.diferencia|floatformat:2|cut:"-" }}</span>{% endif %}
+          </td>
+          <td class="text-end"><a href="{% url 'corte' t.pk %}" class="btn btn-light btn-sm" aria-label="Ver corte #{{ t.pk }}"><i class="bi bi-receipt"></i></a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-secondary py-5">Aún no hay turnos de caja.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

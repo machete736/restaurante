@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block titulo %}Cerrar turno{% endblock %}
+{% block titulo_barra %}Caja · Corte{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-9 col-lg-6">
+    <div class="encabezado d-flex align-items-center gap-2 mb-4">
+      <a href="{% url 'caja' %}" class="btn btn-light btn-sm" aria-label="Volver a caja"><i class="bi bi-arrow-left"></i></a>
+      <div>
+        <h1>Corte de caja</h1>
+        <p>Turno de {{ turno.cajero.get_full_name|default:turno.cajero.username }} desde {{ turno.abierto_en|date:"d/m H:i" }}</p>
+      </div>
+    </div>
+
+    {% if pendientes %}
+    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle"></i> Quedan {{ pendientes }} pedido{{ pendientes|pluralize }} sin cobrar. Puede cobrarlos el siguiente turno.</div>
+    {% endif %}
+
+    <div class="card mb-3">
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item d-flex justify-content-between"><span>Cobros realizados</span><strong>{{ resumen.n_pagos }}</strong></li>
+        {% for nombre, monto in resumen.por_metodo %}
+        <li class="list-group-item d-flex justify-content-between"><span>{{ nombre }}</span><span class="precio">{{ conf.moneda }} {{ monto|floatformat:2 }}</span></li>
+        {% endfor %}
+        {% if resumen.por_cajero|length > 1 %}
+        {% for nombre, monto in resumen.por_cajero %}
+        <li class="list-group-item d-flex justify-content-between small text-secondary"><span><i class="bi bi-person"></i> Cobró {{ nombre }}</span><span class="precio">{{ conf.moneda }} {{ monto|floatformat:2 }}</span></li>
+        {% endfor %}
+        {% endif %}
+        <li class="list-group-item d-flex justify-content-between fw-bold fs-5"><span>Total recaudado</span><span class="precio">{{ conf.moneda }} {{ resumen.total|floatformat:2 }}</span></li>
+        {% for e in resumen.egresos %}
+        <li class="list-group-item d-flex justify-content-between text-danger small"><span><i class="bi bi-dash-circle"></i> {{ e.get_categoria_display }}{% if e.empleado %} · {{ e.empleado.get_full_name|default:e.empleado.username }}{% endif %} — {{ e.descripcion }}{% if not e.de_caja %} <em>(no sale de caja)</em>{% endif %}</span><span class="precio">− {{ conf.moneda }} {{ e.monto|floatformat:2 }}</span></li>
+        {% endfor %}
+        <li class="list-group-item d-flex justify-content-between text-secondary"><span>Efectivo inicial</span><span class="precio">{{ conf.moneda }} {{ turno.monto_inicial|floatformat:2 }}</span></li>
+        <li class="list-group-item d-flex justify-content-between fw-semibold"><span>Efectivo que debe haber en caja</span><span class="precio">{{ conf.moneda }} {{ resumen.efectivo_esperado|floatformat:2 }}</span></li>
+      </ul>
+    </div>
+
+    <form method="post" class="card p-3 p-md-4" novalidate>
+      {% csrf_token %}
+      {% include '_campo.html' with campo=form.monto_contado prefijo=conf.moneda %}
+      <div class="fs-5 fw-bold mb-3" id="diferencia" hidden></div>
+      {% include '_campo.html' with campo=form.notas %}
+      <button class="btn btn-dark btn-lg w-100" type="submit"><i class="bi bi-scissors"></i> Cerrar turno e imprimir corte</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const esperado = {{ resumen.efectivo_esperado|stringformat:".2f" }};
+  const contado = document.getElementById('{{ form.monto_contado.id_for_label }}'), dif = document.getElementById('diferencia');
+  const actualizar = () => {
+    const v = parseFloat(contado.value);
+    dif.hidden = isNaN(v);
+    const d = v - esperado, txt = Math.abs(d).toFixed(2).replace('.', ',');
+    dif.className = 'fs-5 fw-bold mb-3 ' + (Math.abs(d) < 0.005 ? 'text-success' : d > 0 ? 'text-primary' : 'text-danger');
+    dif.textContent = Math.abs(d) < 0.005 ? '✓ Cuadra exacto' : d > 0 ? `Sobra {{ conf.moneda }} ${txt}` : `Falta {{ conf.moneda }} ${txt}`;
+  };
+  contado.addEventListener('input', actualizar);
+  actualizar();
+</script>
+{% endblock %}

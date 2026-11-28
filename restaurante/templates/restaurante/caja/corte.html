@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block titulo %}Corte #{{ turno.pk }}{% endblock %}
+{% block titulo_barra %}Caja · Corte{% endblock %}
+{% block estilos %}
+<style>
+  .ticket { max-width: 320px; font-family: ui-monospace, 'Courier New', monospace; font-size: .9rem; color: #000; }
+  .ticket hr { border-top: 1px dashed #000; opacity: 1; margin: .5rem 0; }
+  .fila { display: flex; justify-content: space-between; gap: .5rem; }
+  @media print {
+    @page { margin: 2mm; }
+    body { background: #fff; }
+    main { padding: 0 !important; max-width: none !important; }
+    .ticket { max-width: none; width: 100%; box-shadow: none !important; border: 0 !important; padding: 0 !important; margin: 0 !important; }
+  }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="d-flex justify-content-center gap-2 mb-3 d-print-none">
+  <a href="{% if user.is_staff %}{% url 'turnos' %}{% else %}{% url 'caja' %}{% endif %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
+  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+</div>
+<div class="card ticket mx-auto p-3">
+  <div class="text-center">
+    <div class="fw-bold fs-6">{{ conf.nombre }}</div>
+    <div>CORTE DE CAJA N° {{ turno.pk|stringformat:"05d" }}</div>
+  </div>
+  <hr>
+  <div>Cajero: {{ turno.cajero.get_full_name|default:turno.cajero.username }}</div>
+  <div>Inicio: {{ turno.abierto_en|date:"d/m/Y H:i" }}</div>
+  <div>Cierre: {% if turno.cerrado_en %}{{ turno.cerrado_en|date:"d/m/Y H:i" }}{% else %}(abierto){% endif %}</div>
+  <hr>
+  <div class="fila"><span>Cobros realizados</span><span>{{ resumen.n_pagos }}</span></div>
+  {% for nombre, monto in resumen.por_metodo %}<div class="fila"><span>{{ nombre }}</span><span>{{ monto|floatformat:2 }}</span></div>{% endfor %}
+  <div class="fila fw-bold"><span>TOTAL {{ conf.moneda }}</span><span>{{ resumen.total|floatformat:2 }}</span></div>
+  {% if resumen.por_cajero|length > 1 %}
+  <hr>{% for nombre, monto in resumen.por_cajero %}<div class="fila"><span>Cobró {{ nombre }}</span><span>{{ monto|floatformat:2 }}</span></div>{% endfor %}
+  {% endif %}
+  <hr>
+  <div class="fila"><span>Efectivo inicial</span><span>{{ turno.monto_inicial|floatformat:2 }}</span></div>
+  {% if resumen.egresos %}
+  {% for e in resumen.egresos %}<div class="fila"><span>- {{ e.get_categoria_display }}{% if e.empleado %} ({{ e.empleado.get_full_name|default:e.empleado.username }}){% endif %}{% if not e.de_caja %} *{% endif %}</span><span>{{ e.monto|floatformat:2 }}</span></div>{% endfor %}
+  <div class="fila"><span>Egresos de caja</span><span>-{{ resumen.egresos_caja|floatformat:2 }}</span></div>
+  {% endif %}
+  <div class="fila"><span>Efectivo esperado</span><span>{{ resumen.efectivo_esperado|floatformat:2 }}</span></div>
+  {% if turno.monto_contado is not None %}
+  <div class="fila"><span>Efectivo contado</span><span>{{ turno.monto_contado|floatformat:2 }}</span></div>
+  <div class="fila fw-bold"><span>Diferencia</span><span>{{ resumen.diferencia|floatformat:2 }}</span></div>
+  {% endif %}
+  {% if turno.notas %}<hr><div>Obs.: {{ turno.notas }}</div>{% endif %}
+  <hr>
+  <div class="mt-4 text-center">______________________<br>Firma cajero</div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if imprimir %}<script>window.addEventListener('load', () => window.print());</script>{% endif %}
+{% endblock %}

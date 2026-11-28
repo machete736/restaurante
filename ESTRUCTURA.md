@@ -1,0 +1,86 @@
+# Estructura del proyecto
+
+Cada área del restaurante tiene su archivo en **modelos**, **vistas**, **formularios**, **plantillas** y
+**tests**, siempre con el mismo nombre. Si buscas "algo de caja", está en los archivos `caja`.
+
+```
+Restautante/
+├── core/                         Configuración de Django (settings.py, urls.py)
+├── restaurante/                  La aplicación
+│   ├── models/                   Datos (qué se guarda)
+│   │   ├── carta.py              Categoria, Plato (con foto)
+│   │   ├── mesas.py              Mesa
+│   │   ├── reservas.py           Reserva
+│   │   ├── pedidos.py            Pedido, PedidoItem, Pago
+│   │   ├── caja.py               Turno (corte de caja), Egreso (sueldos, compras, servicios...)
+│   │   ├── configuracion.py      Configuracion: nombre, logo, moneda, colores, datos del recibo
+│   │   └── validadores.py        Solo letras, teléfono, tamaño y reducción de fotos
+│   ├── views/                    Pantallas (qué hace cada botón)
+│   │   ├── comun.py              Roles y permisos, pantalla de inicio
+│   │   ├── mesas.py              Salón del mesero + gestión de mesas
+│   │   ├── pedidos.py            Tomar pedido (agrupa platos iguales, apartado para llevar), cocina, liberar mesa
+│   │   ├── cocina.py             Comandas, aviso con sonido, "listo"
+│   │   ├── entregas.py           Tablero de delivery / para llevar (preparando → listo → en camino → entregado)
+│   │   ├── reservas.py           Agenda de reservas, llegada del cliente
+│   │   ├── caja.py               Cobrar (también por partes), recibo, turnos, corte
+│   │   ├── egresos.py            Egresos con filtros y exportación
+│   │   ├── reportes.py           Reportes por periodo + exportar a Excel (CSV)
+│   │   ├── configuracion.py      Pantalla de configuración
+│   │   ├── dashboard.py          Resumen del administrador
+│   │   ├── usuarios.py           Gestión de usuarios y roles
+│   │   └── carta.py              Gestión de platos y categorías
+│   ├── forms/                    Formularios y sus validaciones (mismos nombres que views/)
+│   ├── templatetags/restaurante.py  Enlaces de WhatsApp (con código de país y aviso prellenado)
+│   ├── templates/
+│   │   ├── base.html             Menú lateral, barra superior, notificaciones, "abrir caja"
+│   │   ├── _campo.html           Cómo se dibuja un campo de formulario
+│   │   ├── _barras.html, _columnas.html, _filtro_fechas.html   Gráficos y filtro de periodo reutilizables
+│   │   └── restaurante/
+│   │       ├── mesas/            salon.html, gestion.html, form.html, dibujos SVG de mesas
+│   │       ├── pedidos/          detalle.html, nuevo.html, comanda.html, _acciones.html, _item.html, _cliente.html
+│   │       ├── entregas/         tablero.html
+│   │       ├── reservas/         agenda.html, form.html
+│   │       ├── cocina/           cocina.html, _comandas.html
+│   │       ├── caja/             caja.html, cobrar.html, recibo.html, cerrar_turno.html, corte.html, turnos.html
+│   │       ├── egresos/          egresos.html
+│   │       ├── reportes/         reportes.html
+│   │       ├── configuracion/    configuracion.html
+│   │       ├── usuarios/         lista.html, form.html
+│   │       ├── carta/            platos.html, plato_form.html
+│   │       └── dashboard/        dashboard.html
+│   ├── static/
+│   │   ├── vendor/               Bootstrap e íconos (copiados: no dependen de internet)
+│   │   └── restaurante/          sonido.js (avisos sonoros)
+│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py
+│   ├── migrations/               Historial de cambios de la base de datos (no editar a mano)
+│   ├── fixtures/demo.json        Carta y mesas de ejemplo
+│   ├── admin.py                  "Admin avanzado" de Django
+│   ├── urls.py                   Todas las direcciones, agrupadas por área
+│   ├── context_processors.py     Datos disponibles en todas las pantallas (roles, nombre del local)
+│   └── signals.py                Al iniciar sesión: ofrecer abrir la caja
+├── SPEC.md                       Qué hace el sistema y decisiones tomadas
+├── DESPLIEGUE.md                 Cómo subirlo a la nube
+└── ESTRUCTURA.md                 Este archivo
+```
+
+## Dónde tocar para...
+
+| Quiero... | Archivo |
+|---|---|
+| Cambiar nombre, logo, moneda, colores, ciudad, datos del recibo | Pantalla **Configuración** (menú lateral, solo administrador) |
+| Cambiar cómo se ve una mesa | `templates/restaurante/mesas/_mesa_svg.html` |
+| Cambiar el recibo impreso | `templates/restaurante/caja/recibo.html` |
+| Cambiar el sonido de cocina | `static/restaurante/sonido.js` |
+| Agregar un tipo de egreso | `models/caja.py` → `Egreso.Categoria` (y crear migración) |
+| Agregar un reporte | `views/reportes.py` + `templates/restaurante/reportes/reportes.html` |
+| Agregar un método de pago | `models/pedidos.py` → `MetodoPago` |
+
+## Comandos
+
+```
+venv\Scripts\activate
+python manage.py runserver          # abrir http://127.0.0.1:8000
+python manage.py test               # correr las pruebas
+python manage.py makemigrations     # después de cambiar un modelo
+python manage.py migrate            # aplicar cambios a la base de datos
+```

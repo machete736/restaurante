@@ -1,0 +1,63 @@
+{% load l10n restaurante %}
+{# Datos del cliente de un pedido para llevar / delivery: contacto, ubicación en el mapa y estado de la entrega. #}
+<div class="cliente-card rounded-3 border p-3 mb-3">
+  <div class="d-flex align-items-start gap-2">
+    <span class="avatar" style="background: var(--marca)"><i class="bi {% if pedido.tipo == 'delivery' %}bi-scooter{% else %}bi-bag{% endif %}"></i></span>
+    <div class="me-auto" style="min-width:0">
+      <div class="fw-semibold">{{ pedido.cliente|default:"Sin nombre" }}</div>
+      <div class="small text-secondary">
+        {{ pedido.get_tipo_display }}{% if pedido.hora_entrega %} · <strong class="text-body">para las {{ pedido.hora_entrega|time:"H:i" }}</strong>{% endif %}
+        {% if pedido.repartidor %} · repartidor {{ pedido.repartidor }}{% endif %}
+      </div>
+    </div>
+    <span class="badge rounded-pill etapa-{{ pedido.etapa }}">
+      {% if pedido.etapa == 'entregado' %}Entregado{% elif pedido.etapa == 'en_camino' %}En camino{% elif pedido.etapa == 'listo' %}Listo{% elif pedido.etapa == 'preparando' %}Preparando{% else %}Nuevo{% endif %}
+    </span>
+  </div>
+  {% if pedido.direccion %}<div class="small mt-2"><i class="bi bi-geo-alt"></i> {{ pedido.direccion }}</div>{% endif %}
+  {% if pedido.notas %}<div class="small fst-italic text-secondary">{{ pedido.notas }}</div>{% endif %}
+
+  {% if mapa %}
+  <iframe src="https://maps.google.com/maps?q={{ mapa|urlencode }}&amp;z=17&amp;output=embed" title="Mapa de la ubicación de entrega"
+          loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="w-100 rounded-3 border mt-2" style="height: 210px"></iframe>
+  {% endif %}
+
+  <div class="d-flex flex-wrap gap-2 mt-2">
+    {% if pedido.lat is not None %}
+    <a class="btn btn-dark btn-sm flex-fill" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ pedido.lat|unlocalize }},{{ pedido.lng|unlocalize }}"><i class="bi bi-sign-turn-right"></i> Cómo llegar</a>
+    {% elif pedido.enlace_ubicacion %}
+    <a class="btn btn-dark btn-sm flex-fill" target="_blank" rel="noopener" href="{{ pedido.enlace_ubicacion }}"><i class="bi bi-geo-alt"></i> Abrir ubicación</a>
+    {% elif mapa %}
+    <a class="btn btn-dark btn-sm flex-fill" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query={{ mapa|urlencode }}"><i class="bi bi-map"></i> Abrir en Google Maps</a>
+    {% endif %}
+    {% if pedido.telefono %}
+    {% with wa=pedido.telefono|whatsapp:conf.codigo_pais %}
+    <a class="btn btn-success btn-sm flex-fill" target="_blank" rel="noopener" href="{{ wa }}"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+    <a class="btn btn-light border btn-sm" href="tel:{{ pedido.telefono }}" aria-label="Llamar"><i class="bi bi-telephone"></i></a>
+    {% if pedido.tipo == 'delivery' and pedido.etapa == 'en_camino' %}
+    <a class="btn btn-outline-success btn-sm w-100" target="_blank" rel="noopener" href="{% aviso_whatsapp pedido.telefono 'en_camino' %}"><i class="bi bi-send"></i> Avisar: "tu pedido está en camino"</a>
+    {% elif pedido.etapa == 'listo' %}
+    <a class="btn btn-outline-success btn-sm w-100" target="_blank" rel="noopener" href="{% aviso_whatsapp pedido.telefono 'listo' %}"><i class="bi bi-send"></i> Avisar: "tu pedido está listo"</a>
+    {% endif %}
+    {% endwith %}
+    {% endif %}
+  </div>
+
+  {% if not pedido.entregado_en and pedido.etapa != 'nuevo' %}
+  <div class="d-grid gap-2 mt-2">
+    {% if pedido.tipo == 'delivery' and not pedido.en_camino_en %}
+    <form method="post" action="{% url 'entrega_salir' pedido.pk %}" class="d-flex gap-2">
+      {% csrf_token %}
+      <input type="hidden" name="volver" value="{{ request.path }}">
+      <input type="text" name="repartidor" class="form-control form-control-sm" placeholder="Repartidor (opcional)" maxlength="80" aria-label="Repartidor">
+      <button class="btn btn-primary btn-sm text-nowrap"><i class="bi bi-scooter"></i> Salió a entregar</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'entrega_entregar' pedido.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="volver" value="{{ request.path }}">
+      <button class="btn btn-success btn-sm w-100"><i class="bi bi-check2-all"></i> Entregado</button>
+    </form>
+  </div>
+  {% endif %}
+</div>

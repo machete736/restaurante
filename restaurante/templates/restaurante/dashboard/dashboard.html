@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+{% block titulo %}Dashboard{% endblock %}
+{% block titulo_barra %}Dashboard{% endblock %}
+{% block estilos %}
+<style>
+  .hero { background: linear-gradient(135deg, var(--lateral), color-mix(in srgb, var(--lateral) 70%, var(--marca))); color: #fff; border-radius: 1.25rem; }
+  .hero .accion { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.18); }
+  .hero .accion:hover { background: rgba(255,255,255,.22); }
+  .kpi .valor { font-size: 1.65rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpi .icono { width: 2.6rem; height: 2.6rem; border-radius: .8rem; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; background: var(--marca-suave); color: var(--marca-oscuro); flex-shrink: 0; }
+  .sube { color: #2b8a3e; } .baja { color: #c92a2a; }
+  .mini-salon { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.1rem, 1fr)); gap: .45rem; }
+  .mini-mesa { aspect-ratio: 1; border-radius: .8rem; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; text-decoration: none;
+               color: #fff; background: var(--c); box-shadow: 0 2px 6px color-mix(in srgb, var(--c) 40%, transparent); transition: transform .15s; }
+  .mini-mesa:hover { transform: scale(1.08); color: #fff; }
+  .mini-mesa small { font-weight: 500; font-size: .6rem; opacity: .9; }
+  .mini-mesa.libre { --c: #2f9e44; } .mini-mesa.ocupada { --c: #e8590c; } .mini-mesa.pagada { --c: #7048e8; }
+  .mini-mesa.listo { --c: #1971c2; animation: latido 1.4s ease-in-out infinite; }
+  @keyframes latido { 50% { transform: scale(1.07); } }
+  .chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 2rem; padding: .25rem .7rem; font-size: .8rem; font-weight: 600; }
+  .alerta { border-left: 5px solid var(--c) !important; }
+  @media (prefers-reduced-motion: reduce) { .mini-mesa.listo { animation: none; } }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="hero p-4 mb-3 d-flex flex-wrap align-items-center gap-3">
+  <div class="me-auto">
+    <div class="opacity-75 small">{% now "l j \d\e F" %}</div>
+    <h1 class="h3 fw-bold mb-1">{{ saludo }}, {{ user.first_name|default:user.username }}</h1>
+    <div class="opacity-75">Hoy llevas <strong>{{ conf.moneda }} {{ ventas_hoy|floatformat:2 }}</strong> en {{ cobros_hoy }} cobro{{ cobros_hoy|pluralize }}{% if variacion is not None %}
+      · <strong>{% if variacion >= 0 %}▲ {{ variacion }}{% else %}▼ {{ variacion|stringformat:"d"|slice:"1:" }}{% endif %}%</strong> frente a ayer a esta hora{% endif %}.</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'mesas' %}" class="btn accion"><i class="bi bi-grid-3x3-gap"></i> Mesas</a>
+    <a href="{% url 'nuevo_pedido' %}?tipo=delivery" class="btn accion"><i class="bi bi-scooter"></i> Delivery</a>
+    <a href="{% url 'reserva_nueva' %}" class="btn accion"><i class="bi bi-calendar-plus"></i> Reserva</a>
+    <a href="{% url 'reportes' %}" class="btn accion"><i class="bi bi-bar-chart-line"></i> Reportes</a>
+  </div>
+</div>
+
+{% if demoradas or sin_enviar %}
+<div class="row g-2 mb-3">
+  {% for p in demoradas %}
+  <div class="col-md-6 col-xl-4"><a href="{% url 'cocina' %}" class="card alerta p-2 px-3 text-decoration-none text-body d-flex flex-row align-items-center gap-2" style="--c:#e03131">
+    <i class="bi bi-alarm text-danger fs-5"></i><span class="me-auto"><strong>{{ p.destino }}</strong> espera en cocina hace {{ p.desde|timesince }}</span><i class="bi bi-chevron-right"></i></a></div>
+  {% endfor %}
+  {% for p in sin_enviar %}
+  <div class="col-md-6 col-xl-4"><a href="{% url 'pedido' p.pk %}" class="card alerta p-2 px-3 text-decoration-none text-body d-flex flex-row align-items-center gap-2" style="--c:#f08c00">
+    <i class="bi bi-send-exclamation text-warning fs-5"></i><span class="me-auto"><strong>{{ p.destino }}</strong> tiene platos sin enviar a cocina</span><i class="bi bi-chevron-right"></i></a></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center">
+    <div class="icono"><i class="bi bi-cash-stack"></i></div>
+    <div><div class="small text-secondary">Ventas de hoy</div><div class="valor">{{ conf.moneda }} {{ ventas_hoy|floatformat:2 }}</div>
+      <div class="small {% if variacion is None %}text-secondary{% elif variacion >= 0 %}sube{% else %}baja{% endif %}">
+        {% if variacion is None %}Ayer a esta hora: {{ conf.moneda }} {{ ayer_a_esta_hora|floatformat:2 }}{% else %}<i class="bi {% if variacion >= 0 %}bi-arrow-up-right{% else %}bi-arrow-down-right{% endif %}"></i> {{ variacion }}% vs ayer{% endif %}</div></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center">
+    <div class="icono" style="background:#ebfbee;color:#2b8a3e"><i class="bi bi-graph-up-arrow"></i></div>
+    <div><div class="small text-secondary">Neto de hoy</div><div class="valor {% if neto_hoy < 0 %}text-danger{% endif %}">{{ conf.moneda }} {{ neto_hoy|floatformat:2 }}</div>
+      <a href="{% url 'egresos' %}" class="small text-secondary">Egresos {{ conf.moneda }} {{ egresos_hoy|floatformat:2 }}</a></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center">
+    <div class="icono"><i class="bi bi-receipt"></i></div>
+    <div><div class="small text-secondary">Ticket promedio</div><div class="valor">{{ conf.moneda }} {{ ticket_promedio|floatformat:2 }}</div><div class="small text-secondary">{{ cobros_hoy }} cobro{{ cobros_hoy|pluralize }}</div></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><a href="{% url 'caja' %}" class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center text-decoration-none text-body">
+    <div class="icono" style="background:#fff9db;color:#e67700"><i class="bi bi-hourglass-split"></i></div>
+    <div><div class="small text-secondary">Pedidos por cobrar</div><div class="valor">{{ por_cobrar }}</div><div class="small text-secondary">{{ mesas_ocupadas }} de {{ mesas|length }} mesas ocupadas</div></div>
+  </a></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="card p-3 h-100">
+      <div class="d-flex align-items-center mb-3">
+        <h2 class="h6 mb-0 me-auto">Ventas</h2>
+        <ul class="nav nav-pills small" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link active py-1" data-bs-toggle="pill" data-bs-target="#g-hoy" type="button" role="tab">Hoy por hora</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link py-1" data-bs-toggle="pill" data-bs-target="#g-semana" type="button" role="tab">Últimos 7 días</button></li>
+        </ul>
+      </div>
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="g-hoy" role="tabpanel">{% include '_columnas.html' with filas=horas titulo="Ventas de hoy por hora" %}</div>
+        <div class="tab-pane fade" id="g-semana" role="tabpanel">
+          <div class="small text-secondary mb-2">Semana: {{ conf.moneda }} {{ semana|floatformat:2 }}</div>
+          {% include '_columnas.html' with filas=dias titulo="Ventas de los últimos 7 días" %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card p-3 h-100">
+      <div class="d-flex align-items-center mb-2">
+        <h2 class="h6 mb-0 me-auto">Salón ahora</h2>
+        <a href="{% url 'mesas' %}" class="small">Ver mesas</a>
+      </div>
+      <div class="mini-salon mb-3">
+        {% for m in mesas %}
+        <a href="{% if m.pedido_dash %}{% url 'pedido' m.pedido_dash.pk %}{% else %}{% url 'mesas' %}{% endif %}" class="mini-mesa {{ m.estado_dash }}" title="Mesa {{ m.numero }}: {{ m.estado_dash }}">
+          {{ m.numero }}{% if m.pedido_dash %}<small>{{ m.pedido_dash.total|floatformat:0 }}</small>{% endif %}
+        </a>
+        {% empty %}<div class="small text-secondary">Sin mesas.</div>{% endfor %}
+      </div>
+      <div class="d-flex flex-wrap gap-2 small text-secondary">
+        <span><i class="bi bi-circle-fill" style="color:#2f9e44"></i> Libre</span>
+        <span><i class="bi bi-circle-fill" style="color:#e8590c"></i> Ocupada</span>
+        <span><i class="bi bi-circle-fill" style="color:#7048e8"></i> Pagada</span>
+        <span><i class="bi bi-circle-fill" style="color:#1971c2"></i> Platos listos</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6 col-xl-4">
+    <div class="card p-3 h-100">
+      <h2 class="h6 mb-3">Cocina y entregas</h2>
+      <a href="{% url 'cocina' %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <span><i class="bi bi-egg-fried text-secondary"></i> Platos en preparación</span><span class="fw-bold fs-5">{{ en_cocina }}</span></a>
+      <a href="{% url 'cocina' %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <span><i class="bi bi-alarm text-secondary"></i> Comandas demoradas</span><span class="fw-bold fs-5 {% if demoradas %}text-danger{% endif %}">{{ demoradas|length }}</span></a>
+      <a href="{% url 'entregas' %}" class="d-block py-2 text-decoration-none text-body">
+        <div class="d-flex justify-content-between"><span><i class="bi bi-scooter text-secondary"></i> Delivery y para llevar activos</span><span class="fw-bold fs-5">{{ entregas_activas }}</span></div>
+        <div class="d-flex flex-wrap gap-1 mt-1">
+          {% if entregas_etapas.nuevo %}<span class="chip etapa-nuevo">{{ entregas_etapas.nuevo }} nuevos</span>{% endif %}
+          {% if entregas_etapas.preparando %}<span class="chip etapa-preparando">{{ entregas_etapas.preparando }} preparando</span>{% endif %}
+          {% if entregas_etapas.listo %}<span class="chip etapa-listo">{{ entregas_etapas.listo }} listos</span>{% endif %}
+          {% if entregas_etapas.en_camino %}<span class="chip etapa-en_camino">{{ entregas_etapas.en_camino }} en camino</span>{% endif %}
+        </div>
+      </a>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="card p-3 h-100">
+      <div class="d-flex align-items-center mb-2"><h2 class="h6 mb-0 me-auto">Próximas reservas de hoy</h2><a href="{% url 'reservas' %}" class="small">Agenda</a></div>
+      {% for r in reservas_hoy %}
+      <div class="d-flex align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+        <span class="fw-bold" style="font-variant-numeric: tabular-nums">{{ r.hora|time:"H:i" }}</span>
+        <span class="me-auto text-truncate">{{ r.cliente }} <span class="text-secondary small">· {{ r.personas }} pers.</span></span>
+        {% if r.mesa %}<span class="badge text-bg-dark">{{ r.mesa }}</span>{% else %}<span class="badge text-bg-warning">Sin mesa</span>{% endif %}
+      </div>
+      {% empty %}<div class="small text-secondary">No hay más reservas hoy.</div>{% endfor %}
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card p-3 h-100">
+      <div class="d-flex align-items-center mb-2"><h2 class="h6 mb-0 me-auto">Cajas abiertas</h2><a href="{% url 'turnos' %}" class="small">Cortes</a></div>
+      {% for t, r in cajas_abiertas %}
+      <div class="d-flex align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+        <span class="avatar">{{ t.cajero.first_name|default:t.cajero.username|first|upper }}</span>
+        <span class="me-auto"><span class="fw-semibold">{{ t.cajero.get_full_name|default:t.cajero.username }}</span><br><span class="small text-secondary">desde {{ t.abierto_en|time:"H:i" }} · {{ r.n_pagos }} cobro{{ r.n_pagos|pluralize }}</span></span>
+        <span class="fw-bold precio">{{ conf.moneda }} {{ r.total|floatformat:2 }}</span>
+      </div>
+      {% empty %}<div class="small text-secondary">Ninguna caja abierta.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Más vendidos hoy</h2>{% include '_barras.html' with filas=top vacio="Aún no hay ventas hoy." %}</div></div>
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por método de pago</h2>{% include '_barras.html' with filas=por_metodo dinero=True vacio="Aún no hay cobros hoy." %}</div></div>
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por tipo de pedido</h2>{% include '_barras.html' with filas=por_tipo dinero=True vacio="Aún no hay cobros hoy." %}</div></div>
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100">
+    <h2 class="h6 mb-2">Últimos cobros</h2>
+    {% for p in ultimos %}
+    <a href="{% url 'recibo' p.pk %}" class="d-flex justify-content-between small py-1 text-decoration-none text-body {% if not forloop.last %}border-bottom{% endif %}">
+      <span class="text-truncate me-2">{{ p.creado|time:"H:i" }} · {{ p.pedido.destino }}</span><span class="precio fw-semibold">{{ conf.moneda }} {{ p.monto|floatformat:2 }}</span></a>
+    {% empty %}<div class="small text-secondary">Aún no hay cobros hoy.</div>{% endfor %}
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Se actualiza solo cada minuto mientras la pestaña está visible.
+  setInterval(() => { if (!document.hidden && !document.querySelector('.modal.show')) location.reload(); }, 60000);
+</script>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block titulo %}Nuevo pedido{% endblock %}
+{% block titulo_barra %}Para llevar / Delivery{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="encabezado d-flex align-items-center gap-2 mb-4">
+      <a href="{% url 'mesas' %}" class="btn btn-light btn-sm" aria-label="Volver a mesas"><i class="bi bi-arrow-left"></i></a>
+      <div>
+        <h1>Nuevo pedido sin mesa</h1>
+        <p>Si el cliente no da su nombre, se guarda como «Sin nombre».</p>
+      </div>
+    </div>
+    <form method="post" class="card p-3 p-md-4" novalidate>
+      {% csrf_token %}
+      <div class="d-flex gap-2 mb-3">
+        {% for valor, nombre in form.fields.tipo.choices %}
+        <input type="radio" class="btn-check" name="tipo" id="tipo-{{ valor }}" value="{{ valor }}" {% if form.tipo.value == valor %}checked{% endif %}>
+        <label class="btn btn-outline-dark flex-fill py-3" for="tipo-{{ valor }}">
+          <i class="bi {% if valor == 'delivery' %}bi-scooter{% else %}bi-bag{% endif %} d-block fs-4"></i>{{ nombre }}
+        </label>
+        {% endfor %}
+      </div>
+      <div class="row">
+        <div class="col-sm-7">{% include '_campo.html' with campo=form.cliente %}</div>
+        <div class="col-sm-5">{% include '_campo.html' with campo=form.hora_entrega %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.telefono %}
+      <div class="solo-delivery">
+        <div class="p-3 rounded-3 mb-3" style="background: var(--marca-suave)">
+          <div class="fw-semibold mb-1"><i class="bi bi-geo-alt-fill text-marca"></i> Ubicación del cliente</div>
+          <div class="small text-secondary mb-2">El cliente te manda su ubicación por WhatsApp → mantén presionado el mensaje → <em>Copiar</em> → pégalo aquí. También sirven coordenadas como <code>-16.5000, -68.1500</code>.</div>
+          {% include '_campo.html' with campo=form.ubicacion %}
+          <div id="ubic-ok" class="small text-success fw-semibold" hidden><i class="bi bi-check-circle-fill"></i> Ubicación reconocida: se verá en el mapa.</div>
+          <div id="ubic-link" class="small text-primary" hidden><i class="bi bi-link-45deg"></i> Es un enlace: se podrá abrir en Google Maps.</div>
+        </div>
+        {% include '_campo.html' with campo=form.direccion %}
+      </div>
+      {% include '_campo.html' with campo=form.notas %}
+      <button class="btn btn-primary btn-lg w-100" type="submit">Crear pedido y elegir platos</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const mostrar = () => {
+    const delivery = document.getElementById('tipo-delivery').checked;
+    document.querySelectorAll('.solo-delivery').forEach(el => el.hidden = !delivery);
+  };
+  document.querySelectorAll('[name=tipo]').forEach(r => r.addEventListener('change', mostrar));
+  mostrar();
+
+  // Aviso inmediato de si la ubicación pegada trae coordenadas (el servidor las extrae igual).
+  const ubic = document.getElementById('{{ form.ubicacion.id_for_label }}');
+  const revisar = () => {
+    const coords = /-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/.test(ubic.value);
+    document.getElementById('ubic-ok').hidden = !coords;
+    document.getElementById('ubic-link').hidden = coords || !/https?:\/\//.test(ubic.value);
+  };
+  ubic?.addEventListener('input', revisar);
+  ubic && revisar();
+</script>
+{% endblock %}

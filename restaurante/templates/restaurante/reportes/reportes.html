@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block titulo %}Reportes{% endblock %}
+{% block titulo_barra %}Reportes{% endblock %}
+{% block estilos %}
+<style>
+  .kpi .valor { font-size: 1.5rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .kpi .icono { width: 2.5rem; height: 2.5rem; border-radius: .8rem; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; background: var(--marca-suave); color: var(--marca-oscuro); flex-shrink: 0; }
+  .tabla-platos td { vertical-align: middle; }
+  @media print { .no-imprimir { display: none !important; } .card { break-inside: avoid; } }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto">
+    <h1>Reportes</h1>
+    <p>Del {{ desde|date:"j \d\e F" }} al {{ hasta|date:"j \d\e F \d\e Y" }}</p>
+  </div>
+  <div class="dropdown no-imprimir">
+    <button class="btn btn-light border dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="?{{ consulta }}&exportar=ventas">Ventas (cada cobro)</a></li>
+      <li><a class="dropdown-item" href="?{{ consulta }}&exportar=platos">Platos vendidos</a></li>
+      <li><a class="dropdown-item" href="?{{ consulta }}&exportar=egresos">Egresos</a></li>
+    </ul>
+  </div>
+  <button class="btn btn-light border no-imprimir" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+</div>
+
+<div class="no-imprimir">{% include '_filtro_fechas.html' %}</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center">
+    <div class="icono"><i class="bi bi-cash-stack"></i></div>
+    <div><div class="small text-secondary">Ventas</div><div class="valor">{{ conf.moneda }} {{ ventas|floatformat:2 }}</div><div class="small text-secondary">{{ n_cobros }} cobro{{ n_cobros|pluralize }}</div></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center">
+    <div class="icono" style="background:#ffe3e3;color:#c92a2a"><i class="bi bi-wallet2"></i></div>
+    <div><div class="small text-secondary">Egresos</div><div class="valor">{{ conf.moneda }} {{ egresos_total|floatformat:2 }}</div></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center">
+    <div class="icono" style="background:#ebfbee;color:#2b8a3e"><i class="bi bi-graph-up-arrow"></i></div>
+    <div><div class="small text-secondary">Utilidad (ventas − egresos)</div><div class="valor {% if utilidad < 0 %}text-danger{% endif %}">{{ conf.moneda }} {{ utilidad|floatformat:2 }}</div></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card kpi p-3 h-100 d-flex flex-row gap-3 align-items-center">
+    <div class="icono"><i class="bi bi-receipt"></i></div>
+    <div><div class="small text-secondary">Ticket promedio</div><div class="valor">{{ conf.moneda }} {{ ticket|floatformat:2 }}</div><div class="small text-secondary">{{ unidades }} platos · {{ unidades_llevar }} para llevar</div></div>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="card p-3 h-100">
+    <h2 class="h6 mb-3">Ventas {% if por_dia %}por día{% else %}por mes{% endif %}</h2>
+    {% include '_columnas.html' with filas=tiempo titulo="Ventas en el tiempo" %}
+  </div></div>
+  <div class="col-lg-4"><div class="card p-3 h-100">
+    <h2 class="h6 mb-3">Horas pico</h2>
+    {% include '_columnas.html' with filas=horas titulo="Ventas por hora" %}
+  </div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por método de pago</h2>{% include '_barras.html' with filas=por_metodo dinero=True %}</div></div>
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por tipo de pedido</h2>{% include '_barras.html' with filas=por_tipo dinero=True %}</div></div>
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por mesero</h2>{% include '_barras.html' with filas=por_mesero dinero=True %}</div></div>
+  <div class="col-md-6 col-xl-3"><div class="card p-3 h-100"><h2 class="h6 mb-2">Por cajero</h2>{% include '_barras.html' with filas=por_cajero dinero=True %}</div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <h2 class="h6 mb-1">Platos más vendidos</h2>
+    <div class="small text-secondary mb-2">Unidades cobradas en el periodo (top 15)</div>
+    {% include '_barras.html' with filas=platos vacio="Sin platos vendidos en este periodo." %}
+    {% if platos_detalle %}
+    <details class="mt-2 small"><summary class="text-secondary">Ver tabla con montos</summary>
+      <table class="table table-sm tabla-platos mt-2 mb-0">
+        <thead><tr><th>Plato</th><th>Categoría</th><th class="text-end">Unid.</th><th class="text-end">Monto</th></tr></thead>
+        <tbody>{% for x in platos_detalle %}<tr><td>{{ x.plato__nombre }}</td><td>{{ x.plato__categoria__nombre }}</td><td class="text-end">{{ x.unidades }}</td><td class="text-end precio">{{ conf.moneda }} {{ x.monto|floatformat:2 }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+    {% endif %}
+  </div></div>
+  <div class="col-lg-5 d-flex flex-column gap-3">
+    <div class="card p-3"><h2 class="h6 mb-2">Ventas por categoría de la carta</h2>{% include '_barras.html' with filas=por_categoria dinero=True %}</div>
+    <div class="card p-3"><h2 class="h6 mb-2">Egresos por tipo</h2>{% include '_barras.html' with filas=egresos_cat dinero=True vacio="Sin egresos en este periodo." %}</div>
+  </div>
+</div>
+{% endblock %}

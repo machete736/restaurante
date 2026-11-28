@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block titulo %}Configuración{% endblock %}
+{% block titulo_barra %}Configuración{% endblock %}
+{% block estilos %}
+<style>
+  .logo-caja { width: 120px; height: 120px; border: 2px dashed #ced4da; border-radius: 1rem; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #f8f9fa; cursor: pointer; position: relative; }
+  .logo-caja:hover { border-color: var(--marca); }
+  .logo-caja img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .logo-caja input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .vista-previa { border-radius: 1rem; overflow: hidden; border: 1px solid var(--borde); }
+  .vista-previa .vp-lateral { width: 90px; padding: .6rem; display: flex; flex-direction: column; gap: .35rem; }
+  .vista-previa .vp-item { height: .55rem; border-radius: .3rem; background: rgba(255,255,255,.18); }
+  .vista-previa .vp-item.activo { height: 1.1rem; }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado mb-4">
+  <h1>Configuración</h1>
+  <p>Nombre, logo, moneda y colores del sistema. Los cambios se ven al instante en todas las pantallas y en los recibos.</p>
+</div>
+<form method="post" enctype="multipart/form-data" class="row g-3" novalidate>
+  {% csrf_token %}
+  <div class="col-lg-7">
+    <div class="card p-3 p-md-4 mb-3">
+      <h2 class="h6 text-secondary text-uppercase mb-3">Identidad</h2>
+      <div class="d-flex flex-wrap gap-3 align-items-start">
+        <div>
+          <label class="logo-caja" for="{{ form.logo.id_for_label }}" title="Cambiar logo">
+            {% if conf.logo %}<img src="{{ conf.logo.url }}" alt="Logo actual" id="vista-logo">{% else %}<img alt="" id="vista-logo" hidden><i class="bi bi-image fs-1 text-secondary" id="sin-logo"></i>{% endif %}
+            {{ form.logo }}
+          </label>
+          <div class="form-text text-center">Logo (PNG o JPG)</div>
+          {% for e in form.logo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+          {% if conf.logo %}<button class="btn btn-link btn-sm text-danger w-100" name="quitar_logo" value="1">Quitar logo</button>{% endif %}
+        </div>
+        <div class="flex-grow-1">
+          {% include '_campo.html' with campo=form.nombre %}
+          <div class="row">
+            <div class="col-5">{% include '_campo.html' with campo=form.moneda %}</div>
+            <div class="col-7">{% include '_campo.html' with campo=form.ciudad %}</div>
+            <div class="col-12">{% include '_campo.html' with campo=form.codigo_pais %}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card p-3 p-md-4 mb-3">
+      <h2 class="h6 text-secondary text-uppercase mb-3">Datos para el recibo</h2>
+      <div class="row">
+        <div class="col-md-6">{% include '_campo.html' with campo=form.direccion %}</div>
+        <div class="col-md-3 col-6">{% include '_campo.html' with campo=form.telefono %}</div>
+        <div class="col-md-3 col-6">{% include '_campo.html' with campo=form.nit %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.mensaje_recibo %}
+    </div>
+    <div class="card p-3 p-md-4">
+      <h2 class="h6 text-secondary text-uppercase mb-3">Cocina</h2>
+      <div class="fw-medium mb-2">{{ form.modo_cocina.label }}</div>
+      <div class="row g-2 mb-3">
+        {% for valor, nombre in form.fields.modo_cocina.choices %}
+        <div class="col-md-4">
+          <input type="radio" class="btn-check" name="modo_cocina" id="modo-{{ valor }}" value="{{ valor }}" {% if form.modo_cocina.value == valor %}checked{% endif %}>
+          <label class="btn btn-outline-dark w-100 h-100 text-start p-3" for="modo-{{ valor }}">
+            <i class="bi {% if valor == 'sistema' %}bi-display{% elif valor == 'ticket' %}bi-printer{% else %}bi-display-fill{% endif %} fs-4 d-block mb-1"></i>
+            <span class="fw-semibold d-block">{% if valor == 'sistema' %}En el sistema{% elif valor == 'ticket' %}Ticket impreso{% else %}Ambos{% endif %}</span>
+            <span class="small d-block opacity-75">
+              {% if valor == 'sistema' %}Cocina ve los pedidos en su pantalla y suena la campana. El recibo sale solo para el cliente.
+              {% elif valor == 'ticket' %}Al enviar a cocina o cobrar se imprime la comanda. El recibo sale en 2: cocina y cliente.
+              {% else %}Pantalla de cocina y además la comanda impresa en papel.{% endif %}
+            </span>
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="row">
+        <div class="col-6">{% include '_campo.html' with campo=form.cocina_alerta %}</div>
+        <div class="col-6">{% include '_campo.html' with campo=form.cocina_demora %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3 p-md-4 mb-3">
+      <h2 class="h6 text-secondary text-uppercase mb-3">Colores</h2>
+      <div class="row">
+        <div class="col-6">{% include '_campo.html' with campo=form.color_principal %}</div>
+        <div class="col-6">{% include '_campo.html' with campo=form.color_lateral %}</div>
+      </div>
+      <div class="small text-secondary mb-2">Vista previa</div>
+      <div class="vista-previa d-flex" style="height: 150px">
+        <div class="vp-lateral" id="vp-lateral" style="background: {{ conf.color_lateral }}">
+          <div class="vp-item" style="width:70%"></div><div class="vp-item activo" id="vp-activo" style="background: {{ conf.color_principal }}"></div>
+          <div class="vp-item"></div><div class="vp-item" style="width:80%"></div><div class="vp-item" style="width:60%"></div>
+        </div>
+        <div class="flex-grow-1 p-3 bg-light d-flex flex-column gap-2">
+          <div class="bg-white rounded-3 p-2 small fw-semibold" id="vp-nombre">{{ conf.nombre }}</div>
+          <button type="button" class="btn btn-primary btn-sm align-self-start" id="vp-boton">Botón principal</button>
+          <div class="small" id="vp-precio">{{ conf.moneda }} 45,00</div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-3">
+        {% for c in colores %}
+        <button type="button" class="btn p-0 rounded-circle border" style="width:1.8rem;height:1.8rem;background:{{ c }}" data-color="{{ c }}" aria-label="Usar color {{ c }}"></button>
+        {% endfor %}
+      </div>
+    </div>
+    <button class="btn btn-primary btn-lg w-100" type="submit"><i class="bi bi-check-lg"></i> Guardar configuración</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  const $ = id => document.getElementById(id);
+  const principal = $('{{ form.color_principal.id_for_label }}'), lateral = $('{{ form.color_lateral.id_for_label }}');
+  const pintar = () => {
+    $('vp-lateral').style.background = lateral.value;
+    $('vp-activo').style.background = principal.value;
+    document.documentElement.style.setProperty('--marca', principal.value);
+    document.documentElement.style.setProperty('--lateral', lateral.value);
+  };
+  [principal, lateral].forEach(i => i.addEventListener('input', pintar));
+  document.querySelectorAll('[data-color]').forEach(b => b.addEventListener('click', () => { principal.value = b.dataset.color; pintar(); }));
+  $('{{ form.nombre.id_for_label }}').addEventListener('input', e => $('vp-nombre').textContent = e.target.value);
+  $('{{ form.moneda.id_for_label }}').addEventListener('input', e => $('vp-precio').textContent = `${e.target.value} 45,00`);
+  $('{{ form.logo.id_for_label }}').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $('vista-logo').src = URL.createObjectURL(f);
+    $('vista-logo').hidden = false;
+    $('sin-logo')?.remove();
+  });
+</script>
+{% endblock %}

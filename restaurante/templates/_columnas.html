@@ -1,0 +1,22 @@
+{# Columnas de una serie con tooltip y tabla accesible. Uso: {% include '_columnas.html' with filas=lista titulo="Ventas" %} #}
+{% if filas %}
+<div class="columnas" style="grid-template-columns: repeat({{ filas|length }}, 1fr)" role="img" aria-label="{{ titulo }}: los valores están en la tabla de abajo">
+  {% for f in filas %}
+  <div class="col-c" tabindex="0">
+    <div class="barra" style="height: {{ f.pct }}%"></div>
+    <span class="tip">{{ f.etiqueta }} · {{ conf.moneda }} {{ f.valor|floatformat:2 }}</span>
+  </div>
+  {% endfor %}
+</div>
+<div class="etiquetas-c" style="grid-template-columns: repeat({{ filas|length }}, 1fr)">
+  {% for f in filas %}<span>{% if filas|length <= 16 or forloop.first or forloop.last or forloop.counter0|divisibleby:5 %}{{ f.etiqueta }}{% endif %}</span>{% endfor %}
+</div>
+<details class="mt-2 small">
+  <summary class="text-secondary">Ver como tabla</summary>
+  <table class="table table-sm mt-2 mb-0">
+    <tbody>{% for f in filas %}<tr><td>{{ f.etiqueta }}</td><td class="text-end precio">{{ conf.moneda }} {{ f.valor|floatformat:2 }}</td></tr>{% endfor %}</tbody>
+  </table>
+</details>
+{% else %}
+<div class="small text-secondary py-4 text-center">Sin ventas en este periodo.</div>
+{% endif %}

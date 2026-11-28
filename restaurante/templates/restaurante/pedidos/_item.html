@@ -1,0 +1,30 @@
+{# Una fila del pedido. Mientras no se envía ni se paga, se puede ajustar con − / +. #}
+<li class="list-group-item px-0 d-flex align-items-start gap-2">
+  {% if i.plato.imagen %}<img src="{{ i.plato.imagen.url }}" alt="" width="40" height="40" class="rounded-3 object-fit-cover flex-shrink-0">{% endif %}
+  <div class="flex-grow-1" style="min-width:0">
+    <div><span class="fw-semibold">{{ i.cantidad }}×</span> {{ i.plato.nombre }}</div>
+    {% if i.nota %}<div class="small text-secondary fst-italic">{{ i.nota }}</div>{% endif %}
+    <div class="d-flex flex-wrap gap-1 mt-1">
+      <span class="badge rounded-pill
+        {% if i.estado == 'pendiente' %}text-bg-light border{% elif i.estado == 'en_cocina' %}text-bg-warning{% elif i.estado == 'listo' %}text-bg-primary{% else %}text-bg-secondary{% endif %}">
+        {{ i.get_estado_display }}
+      </span>
+      {% if i.pago_id %}
+      <span class="badge rounded-pill text-bg-success"><i class="bi bi-check2"></i> Pagado</span>
+      {% else %}
+      <span class="badge rounded-pill text-bg-danger"><i class="bi bi-x"></i> No pagado</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="text-end">
+    <div class="precio">{{ conf.moneda }} {{ i.subtotal|floatformat:2 }}</div>
+    {% if abierto and i.estado == 'pendiente' and not i.pago_id %}
+    <div class="btn-group btn-group-sm mt-1" role="group" aria-label="Cantidad de {{ i.plato.nombre }}">
+      <form method="post" action="{% url 'cambiar_cantidad' i.pk %}">{% csrf_token %}<input type="hidden" name="delta" value="-1">
+        <button class="btn btn-light border px-2" aria-label="Uno menos de {{ i.plato.nombre }}"><i class="bi {% if i.cantidad == 1 %}bi-trash text-danger{% else %}bi-dash{% endif %}"></i></button></form>
+      <form method="post" action="{% url 'cambiar_cantidad' i.pk %}">{% csrf_token %}<input type="hidden" name="delta" value="1">
+        <button class="btn btn-light border px-2" aria-label="Uno más de {{ i.plato.nombre }}"><i class="bi bi-plus"></i></button></form>
+    </div>
+    {% endif %}
+  </div>
+</li>

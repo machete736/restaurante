@@ -1,0 +1,10 @@
+{# Barras horizontales de una serie. Uso: {% include '_barras.html' with filas=lista dinero=True vacio="Sin datos" %} #}
+{% for f in filas %}
+<div class="fila-barra" title="{{ f.etiqueta }}: {% if dinero %}{{ conf.moneda }} {{ f.valor|floatformat:2 }}{% else %}{{ f.valor }}{% endif %}">
+  <span class="nombre">{{ f.etiqueta }}</span>
+  <div class="pista"><div class="relleno" style="width: {{ f.pct }}%"></div></div>
+  <span class="monto">{% if dinero %}{{ conf.moneda }} {{ f.valor|floatformat:2 }}{% else %}<strong>{{ f.valor }}</strong>{% endif %}</span>
+</div>
+{% empty %}
+<div class="small text-secondary py-2">{{ vacio|default:"Sin datos en este periodo." }}</div>
+{% endfor %}

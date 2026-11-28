@@ -1,0 +1,27 @@
+{# Selector de periodo (GET). Con con_egresos=True agrega filtros por tipo y empleado. #}
+<form method="get" class="card p-3 mb-3 d-flex flex-row flex-wrap align-items-end gap-2" id="filtro-fechas">
+  <div class="btn-group flex-wrap" role="group" aria-label="Periodo">
+    {% for valor, nombre in filtro.fields.periodo.choices %}{% if valor != 'rango' %}
+    <input type="radio" class="btn-check" name="periodo" id="per-{{ valor }}" value="{{ valor }}" onchange="this.form.submit()"
+           {% if filtro.periodo.value == valor or not filtro.periodo.value and valor == 'mes' %}checked{% endif %}>
+    <label class="btn btn-outline-dark btn-sm" for="per-{{ valor }}">{{ nombre }}</label>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="d-flex align-items-end gap-2 ms-lg-auto">
+    <div><label class="form-label small mb-1" for="f-desde">Desde</label><input type="date" class="form-control form-control-sm" name="desde" id="f-desde" value="{{ desde|date:'Y-m-d' }}"></div>
+    <div><label class="form-label small mb-1" for="f-hasta">Hasta</label><input type="date" class="form-control form-control-sm" name="hasta" id="f-hasta" value="{{ hasta|date:'Y-m-d' }}"></div>
+    <button class="btn btn-dark btn-sm" type="submit" name="periodo" value="rango"><i class="bi bi-funnel"></i> Aplicar</button>
+  </div>
+  {% if con_egresos %}
+  <div class="d-flex flex-wrap gap-2 w-100">
+    <select name="categoria" class="form-select form-select-sm" style="max-width: 16rem" onchange="this.form.submit()" aria-label="Filtrar por tipo">
+      <option value="">Todos los tipos</option>
+      {% for valor, nombre in categorias %}<option value="{{ valor }}" {% if categoria == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+    </select>
+    <select name="empleado" class="form-select form-select-sm" style="max-width: 14rem" onchange="this.form.submit()" aria-label="Filtrar por empleado">
+      <option value="">Todos los empleados</option>
+      {% for u in empleados %}<option value="{{ u.pk }}" {% if empleado == u.pk|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+</form>

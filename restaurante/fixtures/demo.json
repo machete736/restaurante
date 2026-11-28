@@ -1,0 +1,238 @@
+[
+ {
+  "model": "restaurante.categoria",
+  "pk": 1,
+  "fields": {
+   "nombre": "Entradas",
+   "orden": 1
+  }
+ },
+ {
+  "model": "restaurante.categoria",
+  "pk": 2,
+  "fields": {
+   "nombre": "Platos fuertes",
+   "orden": 2
+  }
+ },
+ {
+  "model": "restaurante.categoria",
+  "pk": 3,
+  "fields": {
+   "nombre": "Bebidas",
+   "orden": 3
+  }
+ },
+ {
+  "model": "restaurante.categoria",
+  "pk": 4,
+  "fields": {
+   "nombre": "Postres",
+   "orden": 4
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 1,
+  "fields": {
+   "categoria": 1,
+   "nombre": "Salteña de carne",
+   "precio": "8.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 2,
+  "fields": {
+   "categoria": 1,
+   "nombre": "Sopa de maní",
+   "precio": "15.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 3,
+  "fields": {
+   "categoria": 2,
+   "nombre": "Silpancho",
+   "precio": "30.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 4,
+  "fields": {
+   "categoria": 2,
+   "nombre": "Pique macho",
+   "precio": "45.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 5,
+  "fields": {
+   "categoria": 2,
+   "nombre": "Majadito",
+   "precio": "28.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 6,
+  "fields": {
+   "categoria": 2,
+   "nombre": "Fricasé",
+   "precio": "35.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 7,
+  "fields": {
+   "categoria": 3,
+   "nombre": "Mocochinchi",
+   "precio": "6.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 8,
+  "fields": {
+   "categoria": 3,
+   "nombre": "Api con pastel",
+   "precio": "10.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 9,
+  "fields": {
+   "categoria": 3,
+   "nombre": "Gaseosa 500 ml",
+   "precio": "7.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 10,
+  "fields": {
+   "categoria": 3,
+   "nombre": "Cerveza",
+   "precio": "18.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 11,
+  "fields": {
+   "categoria": 4,
+   "nombre": "Helado de canela",
+   "precio": "10.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.plato",
+  "pk": 12,
+  "fields": {
+   "categoria": 4,
+   "nombre": "Buñuelos con miel",
+   "precio": "12.00",
+   "descripcion": "",
+   "disponible": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 1,
+  "fields": {
+   "numero": 1,
+   "capacidad": 4,
+   "activa": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 2,
+  "fields": {
+   "numero": 2,
+   "capacidad": 4,
+   "activa": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 3,
+  "fields": {
+   "numero": 3,
+   "capacidad": 4,
+   "activa": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 4,
+  "fields": {
+   "numero": 4,
+   "capacidad": 4,
+   "activa": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 5,
+  "fields": {
+   "numero": 5,
+   "capacidad": 4,
+   "activa": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 6,
+  "fields": {
+   "numero": 6,
+   "capacidad": 4,
+   "activa": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 7,
+  "fields": {
+   "numero": 7,
+   "capacidad": 6,
+   "activa": true
+  }
+ },
+ {
+  "model": "restaurante.mesa",
+  "pk": 8,
+  "fields": {
+   "numero": 8,
+   "capacidad": 6,
+   "activa": true
+  }
+ }
+]

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block titulo %}{% if obj %}Editar mesa{% else %}Nueva mesa{% endif %}{% endblock %}
+{% block titulo_barra %}Mesas del salón{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-5">
+    <div class="encabezado d-flex align-items-center gap-2 mb-4">
+      <a href="{% url 'mesas_gestion' %}" class="btn btn-light btn-sm" aria-label="Volver a mesas"><i class="bi bi-arrow-left"></i></a>
+      <h1>{% if obj %}Editar mesa {{ obj.numero }}{% else %}Nueva mesa{% endif %}</h1>
+    </div>
+    <form method="post" class="card p-3 p-md-4" novalidate>
+      {% csrf_token %}
+      {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      <div class="row">
+        <div class="col-6">{% include '_campo.html' with campo=form.numero %}</div>
+        <div class="col-6">{% include '_campo.html' with campo=form.capacidad %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.activa %}
+      <div class="d-flex gap-2 justify-content-end">
+        <a href="{% url 'mesas_gestion' %}" class="btn btn-light">Cancelar</a>
+        <button class="btn btn-primary px-4" type="submit"><i class="bi bi-check-lg"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

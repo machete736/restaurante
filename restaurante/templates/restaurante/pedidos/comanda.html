@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block titulo %}Comanda #{{ pedido.pk }}{% endblock %}
+{% block titulo_barra %}Comanda para cocina{% endblock %}
+{% block estilos %}
+<style>
+  .ticket { max-width: 320px; font-family: ui-monospace, 'Courier New', monospace; color: #000; }
+  .ticket hr { border-top: 1px dashed #000; opacity: 1; margin: .5rem 0; }
+  .ticket .item { font-size: 1.15rem; font-weight: 700; }
+  @media print {
+    @page { margin: 2mm; }
+    body { background: #fff; }
+    main { padding: 0 !important; max-width: none !important; }
+    .ticket { max-width: none; width: 100%; box-shadow: none !important; border: 0 !important; padding: 0 !important; margin: 0 !important; }
+  }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="d-flex justify-content-center gap-2 mb-3 d-print-none">
+  <a href="{% url 'mesas' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Mesas</a>
+  <a href="{% url 'pedido' pedido.pk %}" class="btn btn-light"><i class="bi bi-receipt"></i> Ver pedido</a>
+  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+</div>
+<div class="card ticket mx-auto p-3">
+  <div class="text-center">
+    <div class="fw-bold fs-4">COCINA</div>
+    <div>Pedido N° {{ pedido.pk|stringformat:"06d" }} · {% now "H:i" %}</div>
+    <div class="fw-bold fs-5">{{ pedido.destino }}</div>
+    {% if pedido.hora_entrega %}<div class="fw-bold">PARA LAS {{ pedido.hora_entrega|time:"H:i" }}</div>{% endif %}
+    {% if pedido.mesero %}<div class="small">Mesero: {{ pedido.mesero.get_full_name|default:pedido.mesero.username }}</div>{% endif %}
+  </div>
+  <hr>
+  {% for i in items_servir %}
+  <div class="item">{{ i.cantidad }} x {{ i.plato.nombre }}</div>
+  {% if i.nota %}<div class="ps-3">» {{ i.nota }}</div>{% endif %}
+  {% endfor %}
+  {% if items_llevar %}
+  <div class="fw-bold mt-2">*** PARA LLEVAR ***</div>
+  {% for i in items_llevar %}
+  <div class="item">{{ i.cantidad }} x {{ i.plato.nombre }}</div>
+  {% if i.nota %}<div class="ps-3">» {{ i.nota }}</div>{% endif %}
+  {% endfor %}
+  {% endif %}
+  {% if not items_servir and not items_llevar %}<div class="text-center">Sin platos enviados.</div>{% endif %}
+  {% if pedido.notas %}<hr><div>Nota: {{ pedido.notas }}</div>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if imprimir %}
+<script>
+  window.addEventListener('afterprint', () => location.href = "{% url 'mesas' %}");
+  window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+</script>
+{% endif %}
+{% endblock %}
