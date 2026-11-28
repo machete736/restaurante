@@ -1,5 +1,7 @@
 from django import forms
 
+from ..tenant import PorSucursal
+
 SIN_NOMBRE = 'Sin nombre'
 
 # Qué caracteres acepta cada campo mientras se escribe (base.html filtra según data-solo).
@@ -17,6 +19,9 @@ class Estilo:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for nombre, campo in self.fields.items():
+            qs = getattr(campo, 'queryset', None)
+            if qs is not None and isinstance(qs.model._default_manager, PorSucursal):
+                campo.queryset = qs & qs.model._default_manager.all()
             w = campo.widget
             if isinstance(campo, forms.DecimalField):
                 campo.widget = w = forms.TextInput()

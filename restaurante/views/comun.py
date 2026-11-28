@@ -6,17 +6,42 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 
+from .. import tenant
 from ..models import Pedido, PedidoItem, Turno
 
-MESERO, COCINA, CAJA = 'Mesero', 'Cocina', 'Caja'
+MESERO, COCINA, CAJA, ADMIN = 'Mesero', 'Cocina', 'Caja', 'Administrador'
+TODOS = {MESERO, COCINA, CAJA, ADMIN}
 ABIERTO, CERRADO, ANULADO = Pedido.Estado.ABIERTO, Pedido.Estado.PAGADO, Pedido.Estado.CANCELADO
 Item = PedidoItem.Estado
 
 
 def roles_de(user):
-    if user.is_staff:  # Administrador: ve y opera todo
-        return {MESERO, COCINA, CAJA}
-    return set(user.groups.values_list('name', flat=True))
+    """Roles del usuario en la sucursal activa. Administrador, dueño de la empresa y dueño del SaaS: todos."""
+    s = tenant.actual()
+    if not user.is_authenticated or s is None:
+        return set()
+    cache = getattr(user, '_roles', None)
+    if cache and cache[0] == s.pk:
+        return cache[1]
+    perfil = getattr(user, 'perfil', None)
+    grupos = set(user.groups.values_list('name', flat=True))
+    if user.is_superuser or (perfil and perfil.dueno and perfil.empresa_id == s.empresa_id) or ADMIN in grupos:
+        roles = set(TODOS)
+    else:
+        roles = grupos & TODOS
+    user._roles = (s.pk, roles)
+    return roles
+
+
+def es_admin(user):
+    return ADMIN in roles_de(user)
+
+
+def sin_sucursal(request):
+    """Sesión iniciada pero sin sucursal activa: elegir una (o el panel, para el dueño del SaaS)."""
+    if request.user.is_superuser:
+        return redirect('plataforma')
+    return redirect('elegir_sucursal')
 
 
 def rol(*grupos):
@@ -24,6 +49,8 @@ def rol(*grupos):
         @wraps(vista)
         @login_required
         def envoltura(request, *args, **kwargs):
+            if request.sucursal is None:
+                return sin_sucursal(request)
             if not roles_de(request.user) & set(grupos):
                 raise PermissionDenied
             return vista(request, *args, **kwargs)
@@ -35,7 +62,9 @@ def solo_admin(vista):
     @wraps(vista)
     @login_required
     def envoltura(request, *args, **kwargs):
-        if not request.user.is_staff:
+        if request.sucursal is None:
+            return sin_sucursal(request)
+        if not es_admin(request.user):
             raise PermissionDenied
         return vista(request, *args, **kwargs)
     return envoltura
@@ -47,7 +76,7 @@ def caja_abierta():
 
 
 def puede_cerrar(user, turno):
-    return bool(turno) and (turno.cajero_id == user.pk or user.is_staff)
+    return bool(turno) and (turno.cajero_id == user.pk or es_admin(user))
 
 
 def guardar(request, form, plantilla, destino, mensaje, contexto=None):
@@ -61,7 +90,9 @@ def guardar(request, form, plantilla, destino, mensaje, contexto=None):
 
 @login_required
 def inicio(request):
-    if request.user.is_staff:
+    if request.sucursal is None:
+        return sin_sucursal(request)
+    if es_admin(request.user):
         return redirect('dashboard')
     roles = roles_de(request.user)
     for grupo, destino in [(MESERO, 'mesas'), (CAJA, 'caja'), (COCINA, 'cocina')]:

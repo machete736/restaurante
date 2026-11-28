@@ -64,7 +64,7 @@ class GestionTests(Base):
         u = User.objects.get(username='maria')
         self.assertEqual(list(u.groups.values_list('name', flat=True)), ['Caja'])
         self.assertTrue(u.check_password('ClaveSegura.2026'))
-        self.assertFalse(u.is_staff)
+        self.assertFalse(u.is_staff)  # is_staff queda solo para el dueño del SaaS
 
     def test_nombre_de_persona_solo_letras(self):
         self.admin()
@@ -79,7 +79,7 @@ class GestionTests(Base):
             'username': 'admin', 'first_name': 'Ana', 'last_name': 'Paz', 'rol': 'Mesero', 'is_active': 'on',
         })
         admin.refresh_from_db()
-        self.assertTrue(admin.is_staff)
+        self.assertIn('Administrador', admin.groups.values_list('name', flat=True))
 
     def test_crear_mesa_y_marcar_plato_agotado(self):
         self.admin()
@@ -139,4 +139,4 @@ class DashboardTests(Base):
         self.assertEqual(r.context['neto_hoy'], Decimal('50.00'))
         self.assertEqual(r.context['top'][0]['etiqueta'], 'Silpancho')
         self.assertEqual([(f['etiqueta'], f['valor']) for f in r.context['por_metodo']], [('QR', Decimal('65.00'))])
-        self.assertTrue(admin.is_staff)
+        self.assertIn('Administrador', admin.groups.values_list('name', flat=True))

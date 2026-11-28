@@ -2,6 +2,8 @@
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
+
+from ..tenant import PorSucursal, sucursal_actual_id
 from django.utils import timezone
 
 from .pedidos import MetodoPago
@@ -12,6 +14,8 @@ class Turno(models.Model):
     """Turno de la caja (hay una sola caja física): la abre un cajero y todo lo que se cobra o paga
     con su efectivo mientras está abierta entra en ese corte."""
 
+    sucursal = models.ForeignKey('Sucursal', on_delete=models.PROTECT, default=sucursal_actual_id, editable=False, related_name='+')
+    objects = PorSucursal()
     cajero = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='turnos')
     abierto_en = models.DateTimeField(auto_now_add=True)
     cerrado_en = models.DateTimeField(null=True, blank=True)
@@ -23,9 +27,9 @@ class Turno(models.Model):
         app_label = 'restaurante'
         ordering = ['-abierto_en']
         constraints = [
-            # Una sola caja abierta a la vez, para todos los usuarios.
+            # Una sola caja abierta a la vez por sucursal, para todos sus usuarios.
             models.UniqueConstraint(
-                models.Value(1), condition=models.Q(cerrado_en__isnull=True),
+                fields=['sucursal'], condition=models.Q(cerrado_en__isnull=True),
                 name='una_caja_abierta', violation_error_message='Ya hay una caja abierta.',
             ),
         ]
@@ -101,6 +105,9 @@ class Egreso(models.Model):
     foto = models.ImageField('Foto del comprobante', upload_to='egresos/', blank=True, validators=[validar_tamano])
     turno = models.ForeignKey(Turno, on_delete=models.PROTECT, null=True, blank=True, related_name='egresos')
     registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='egresos_registrados')
+    sucursal = models.ForeignKey('Sucursal', on_delete=models.PROTECT, default=sucursal_actual_id, editable=False, related_name='+')
+
+    objects = PorSucursal()
     creado = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -1,10 +1,22 @@
 from django.urls import path
 
-from .views import caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, reportes, reservas, usuarios
+from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, plataforma, reportes, reservas, usuarios
 
 urlpatterns = [
     path('', comun.inicio, name='inicio'),
     path('dashboard/', dashboard.dashboard, name='dashboard'),
+    path('sucursal/', acceso.elegir_sucursal, name='elegir_sucursal'),
+    path('sucursal/cambiar/', acceso.cambiar_sucursal, name='cambiar_sucursal'),
+
+    # Panel del dueño del SaaS
+    path('plataforma/', plataforma.panel, name='plataforma'),
+    path('plataforma/empresas/nueva/', plataforma.empresa_nueva, name='empresa_nueva'),
+    path('plataforma/empresas/<int:pk>/', plataforma.empresa_editar, name='empresa_editar'),
+    path('plataforma/empresas/<int:empresa_pk>/sucursal/', plataforma.sucursal_form, name='sucursal_nueva'),
+    path('plataforma/sucursales/<int:pk>/', plataforma.sucursal_form, name='sucursal_editar'),
+    path('plataforma/planes/', plataforma.planes, name='planes'),
+    path('plataforma/planes/<int:pk>/', plataforma.planes, name='plan_editar'),
+    path('plataforma/salir-de-sucursal/', plataforma.salir_de_sucursal, name='salir_de_sucursal'),
 
     # Salón y pedidos
     path('mesas/', mesas.salon, name='mesas'),

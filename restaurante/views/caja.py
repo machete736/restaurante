@@ -168,7 +168,7 @@ def cerrar_turno(request):
 @login_required
 def corte(request, pk):
     turno = get_object_or_404(Turno.objects.select_related('cajero'), pk=pk)
-    if turno.cajero_id != request.user.pk and not request.user.is_staff:
+    if not puede_cerrar(request.user, turno):
         raise PermissionDenied
     return render(request, 'restaurante/caja/corte.html', {
         'turno': turno, 'resumen': turno.resumen(), 'imprimir': 'imprimir' in request.GET,

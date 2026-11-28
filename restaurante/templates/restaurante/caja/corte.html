@@ -16,7 +16,7 @@
 {% endblock %}
 {% block contenido %}
 <div class="d-flex justify-content-center gap-2 mb-3 d-print-none">
-  <a href="{% if user.is_staff %}{% url 'turnos' %}{% else %}{% url 'caja' %}{% endif %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
+  <a href="{% if 'Administrador' in roles %}{% url 'turnos' %}{% else %}{% url 'caja' %}{% endif %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
   <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
 </div>
 <div class="card ticket mx-auto p-3">

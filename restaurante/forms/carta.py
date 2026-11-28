@@ -16,3 +16,9 @@ class CategoriaForm(Estilo, forms.ModelForm):
     class Meta:
         model = Categoria
         fields = ['nombre', 'orden']
+
+    def clean_nombre(self):
+        nombre = self.cleaned_data['nombre']
+        if Categoria.objects.filter(nombre__iexact=nombre).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError('Ya existe una categoría con ese nombre.')
+        return nombre

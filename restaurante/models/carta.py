@@ -2,17 +2,23 @@
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from ..tenant import PorCategoria, PorEmpresa, empresa_actual_id
+
 from .validadores import reducir_imagen, validar_tamano
 
 
 class Categoria(models.Model):
-    nombre = models.CharField(max_length=80, unique=True)
+    empresa = models.ForeignKey('Empresa', on_delete=models.PROTECT, default=empresa_actual_id, editable=False, related_name='+')
+    nombre = models.CharField(max_length=80)
     orden = models.PositiveSmallIntegerField(default=0)
+
+    objects = PorEmpresa()
 
     class Meta:
         app_label = 'restaurante'
         ordering = ['orden', 'nombre']
         verbose_name_plural = 'categorías'
+        constraints = [models.UniqueConstraint(fields=['empresa', 'nombre'], name='categoria_unica_por_empresa')]
 
     def __str__(self):
         return self.nombre
@@ -26,6 +32,8 @@ class Plato(models.Model):
     disponible = models.BooleanField(default=True)
     # shortcut: al reemplazar la foto, la anterior queda en disco; limpiar si el espacio importa.
     imagen = models.ImageField(upload_to='platos/', blank=True, validators=[validar_tamano])
+
+    objects = PorCategoria()
 
     class Meta:
         app_label = 'restaurante'

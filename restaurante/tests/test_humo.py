@@ -16,7 +16,7 @@ Item = PedidoItem.Estado
 class HumoTests(Base):
     def setUp(self):
         super().setUp()
-        self.admin_u = User.objects.create_superuser('jefe', password='x')
+        self.admin_u = self.crear_admin('jefe')
         self.turno = Turno.objects.create(cajero=self.admin_u, monto_inicial=100)
         self.mesa_p = Pedido.objects.create(mesa=self.mesa, mesero=self.admin_u)
         self.item = PedidoItem.objects.create(pedido=self.mesa_p, plato=self.lomo, estado=Item.EN_COCINA, enviado_en=timezone.now())
@@ -33,6 +33,7 @@ class HumoTests(Base):
                    'mesa_editar': self.mesa.pk, 'plato_editar': self.lomo.pk, 'plato_disponible': self.lomo.pk,
                    'quitar_item': self.item.pk, 'cambiar_cantidad': self.item.pk},
             'mesa_id': self.mesa.pk,
+            'empresa_pk': self.empresa.pk,
         }
 
     def urls(self):
@@ -46,9 +47,9 @@ class HumoTests(Base):
         return reverse(p.name, kwargs=kwargs)
 
     def test_ninguna_pantalla_da_error_500(self):
-        usuarios = {'admin': self.admin_u}
+        usuarios = {'admin': self.admin_u, 'dueño SaaS': User.objects.create_superuser('saas', password='x')}
         for rol in ['Mesero', 'Cocina', 'Caja']:
-            u = User.objects.create_user(rol.lower(), password='x')
+            u = self.miembro(User.objects.create_user(rol.lower(), password='x'))
             u.groups.add(Group.objects.get(name=rol))
             usuarios[rol] = u
         patrones = self.urls()

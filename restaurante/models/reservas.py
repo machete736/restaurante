@@ -3,6 +3,8 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from ..tenant import PorSucursal, sucursal_actual_id
+
 from .mesas import Mesa
 from .validadores import solo_letras, solo_telefono
 
@@ -17,6 +19,8 @@ class Reserva(models.Model):
 
     ACTIVAS = [Estado.PENDIENTE, Estado.CONFIRMADA]
 
+    sucursal = models.ForeignKey('Sucursal', on_delete=models.PROTECT, default=sucursal_actual_id, editable=False, related_name='+')
+    objects = PorSucursal()
     cliente = models.CharField(max_length=100, validators=[solo_letras])
     telefono = models.CharField(max_length=20, blank=True, validators=[solo_telefono])
     fecha = models.DateField()

@@ -54,6 +54,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'restaurante.middleware.SucursalMiddleware',  # activa la sucursal del usuario (multi-tenant)
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -144,7 +145,9 @@ MAILERS = {
 }
 
 
-# Nombre, logo, moneda, colores y ciudad del restaurante: en la pantalla Configuración (modelo Configuracion).
+# Nombre, logo, moneda, colores y ciudad de cada sucursal: en la pantalla Configuración (modelo Configuracion).
+# Nombre del sistema (SaaS) en el login general y en el panel del dueño del SaaS.
+SAAS_NOMBRE = config('SAAS_NOMBRE', default='Sistema de Restaurantes')
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'inicio'

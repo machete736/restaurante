@@ -85,7 +85,7 @@
             </div>
           </div>
           <span class="precio fw-semibold text-danger">− {{ conf.moneda }} {{ e.monto|floatformat:2 }}</span>
-          {% if user.is_staff %}
+          {% if 'Administrador' in roles %}
           <form method="post" action="{% url 'egreso_borrar' e.pk %}" onsubmit="return confirm('¿Borrar este egreso?')">
             {% csrf_token %}
             <button class="btn btn-sm btn-link text-secondary" aria-label="Borrar egreso"><i class="bi bi-trash"></i></button>

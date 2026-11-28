@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator
 from django.utils import timezone
 
+from .. import tenant
 from ..models import Egreso, MetodoPago, Turno
 from .comun import Estilo
 
@@ -63,7 +64,7 @@ class EgresoForm(Estilo, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['empleado'].queryset = User.objects.filter(is_active=True).order_by('first_name', 'username')
+        self.fields['empleado'].queryset = User.objects.filter(is_active=True, perfil__sucursales=tenant.actual()).distinct().order_by('first_name', 'username')
         self.fields['empleado'].label_from_instance = lambda u: u.get_full_name() or u.username
         self.fields['empleado'].empty_label = '— Elegir empleado —'
         self.fields['descripcion'].widget.attrs['placeholder'] = 'Ej.: sueldo semana 2, 3 garrafas, verduras del mercado...'

@@ -99,7 +99,7 @@ class ReportesTests(Base):
 class EgresosDetalleTests(Base):
     def test_adelanto_con_proveedor_comprobante_y_foto(self):
         self.usuario('Caja')
-        empleado = User.objects.create_user('pepe', first_name='Pepe')
+        empleado = self.miembro(User.objects.create_user('pepe', first_name='Pepe'))
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, ignore_errors=True)
         with override_settings(MEDIA_ROOT=media):

@@ -104,7 +104,7 @@
   {% empty %}
   <div class="col-12">
     <div class="card p-4 text-center text-secondary">
-      No hay mesas activas.{% if user.is_staff %} Créalas en <a href="{% url 'mesas_gestion' %}">Mesas del salón</a>.{% endif %}
+      No hay mesas activas.{% if 'Administrador' in roles %} Créalas en <a href="{% url 'mesas_gestion' %}">Mesas del salón</a>.{% endif %}
     </div>
   </div>
   {% endfor %}

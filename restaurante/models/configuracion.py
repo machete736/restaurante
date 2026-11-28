@@ -1,12 +1,14 @@
-"""Configuración del restaurante (una sola fila): nombre, logo, moneda, colores, datos del recibo."""
+"""Configuración de cada sucursal: nombre, logo, moneda, colores, datos del recibo, modo de cocina."""
 from io import BytesIO
 from pathlib import Path
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from PIL import Image, ImageOps
 
+from ..tenant import actual
 from .validadores import validar_tamano
 
 color_hex = RegexValidator(r'^#[0-9a-fA-F]{6}$', 'Color en formato #RRGGBB.')
@@ -22,6 +24,7 @@ def reducir_logo(archivo, lado=400):
 
 
 class Configuracion(models.Model):
+    sucursal = models.OneToOneField('Sucursal', on_delete=models.CASCADE, related_name='configuracion')
     nombre = models.CharField('Nombre del restaurante', max_length=80, default='Mi Restaurante')
     logo = models.ImageField(upload_to='config/', blank=True, validators=[validar_tamano])
     moneda = models.CharField('Símbolo de moneda', max_length=6, default='Bs')
@@ -58,7 +61,6 @@ class Configuracion(models.Model):
         return self.nombre
 
     def save(self, *args, **kwargs):
-        self.pk = 1  # siempre una sola fila
         if self.logo and not self.logo._committed:
             self.logo = reducir_logo(self.logo)
         super().save(*args, **kwargs)
@@ -73,4 +75,8 @@ class Configuracion(models.Model):
 
     @classmethod
     def actual(cls):
-        return cls.objects.get_or_create(pk=1)[0]
+        """La de la sucursal activa (se crea al primer uso). Sin sucursal: valores por defecto, sin guardar."""
+        s = actual()
+        if s is None:
+            return cls(nombre=settings.SAAS_NOMBRE)
+        return cls.objects.get_or_create(sucursal=s, defaults={'nombre': s.empresa.nombre})[0]

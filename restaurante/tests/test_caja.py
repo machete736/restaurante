@@ -134,7 +134,7 @@ class TurnoTests(Base):
         otro = Pedido.objects.create(mesa=Mesa.objects.create(numero=2))
         PedidoItem.objects.create(pedido=otro, plato=self.chicha)  # 8.00
         self.client.post(reverse('cobrar', args=[otro.pk]), {'metodo_pago': 'qr', 'items': ids(otro), 'liberar': 'on'})
-        mesero = User.objects.create_user('pepe', first_name='Pepe')
+        mesero = self.miembro(User.objects.create_user('pepe', first_name='Pepe'))
         self.client.post(reverse('egresos'), {'categoria': 'sueldo', 'monto': '30', 'empleado': mesero.pk, 'descripcion': 'Adelanto', 'metodo': 'caja'})
         self.client.post(reverse('egresos'), {'categoria': 'insumos', 'monto': '50', 'descripcion': 'Transferencia', 'metodo': 'transferencia'})
 
@@ -187,20 +187,20 @@ class InicioDeSesionTests(Base):
         return self.client.get(reverse('inicio'), follow=True)
 
     def test_cajero_ve_abrir_caja_al_entrar(self):
-        u = User.objects.create_user('ana', password='x')
+        u = self.miembro(User.objects.create_user('ana', password='x'))
         u.groups.add(Group.objects.get(name='Caja'))
         self.assertContains(self.entrar(u), 'id="modal-abrir-caja"')
         # Solo la primera pantalla tras entrar.
         self.assertNotContains(self.client.get(reverse('caja')), 'id="modal-abrir-caja"')
 
     def test_cajero_con_caja_abierta_no_lo_ve(self):
-        u = User.objects.create_user('ana', password='x')
+        u = self.miembro(User.objects.create_user('ana', password='x'))
         u.groups.add(Group.objects.get(name='Caja'))
         Turno.objects.create(cajero=u)
         self.assertNotContains(self.entrar(u), 'id="modal-abrir-caja"')
 
     def test_mesero_no_lo_ve(self):
-        u = User.objects.create_user('pepe', password='x')
+        u = self.miembro(User.objects.create_user('pepe', password='x'))
         u.groups.add(Group.objects.get(name='Mesero'))
         self.assertNotContains(self.entrar(u), 'id="modal-abrir-caja"')
 
@@ -211,7 +211,7 @@ class CajaUnicaTests(Base):
         self.ana = self.usuario('Caja', turno=False)
         self.client.post(reverse('abrir_turno'), {'monto_inicial': '50'})
         self.turno = Turno.objects.get()
-        otro = User.objects.create_user('beto', password='x', first_name='Beto')
+        otro = self.miembro(User.objects.create_user('beto', password='x', first_name='Beto'))
         otro.groups.add(Group.objects.get(name='Caja'))
         self.beto = otro
 

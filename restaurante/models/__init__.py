@@ -5,9 +5,10 @@ from .configuracion import Configuracion
 from .mesas import Mesa
 from .pedidos import MetodoPago, Pago, Pedido, PedidoItem, coordenadas, total_de
 from .reservas import Reserva
+from .saas import Empresa, Perfil, Plan, Sucursal, sucursales_de
 from .validadores import MAX_IMAGEN_MB, reducir_imagen, solo_letras, solo_telefono, validar_tamano
 
 __all__ = [
-    'Categoria', 'Configuracion', 'Egreso', 'MAX_IMAGEN_MB', 'Mesa', 'MetodoPago', 'Pago', 'Pedido', 'PedidoItem', 'Plato', 'Reserva', 'coordenadas',
+    'Categoria', 'Configuracion', 'Egreso', 'Empresa', 'Perfil', 'Plan', 'Sucursal', 'sucursales_de', 'MAX_IMAGEN_MB', 'Mesa', 'MetodoPago', 'Pago', 'Pedido', 'PedidoItem', 'Plato', 'Reserva', 'coordenadas',
     'Turno', 'reducir_imagen', 'solo_letras', 'solo_telefono', 'total_de', 'validar_tamano',
 ]

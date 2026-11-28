@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block titulo %}Planes{% endblock %}
+{% block titulo_barra %}Panel SaaS{% endblock %}
+{% block estilos %}
+<style>
+  .plan-card { border: 0; border-radius: 1.25rem; }
+  .plan-card .precio-plan { font-size: 2rem; font-weight: 800; }
+  .plan-card li { padding: .2rem 0; }
+  .plan-card.editando { outline: 3px solid var(--marca); }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-4">
+  <div class="me-auto"><h1>Planes</h1><p>Lo que incluye cada plan. El cambio de plan de una sucursal se hace en "Plan y permisos".</p></div>
+  <a href="{% url 'plataforma' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Empresas</a>
+</div>
+<div class="row g-3 mb-4">
+  {% for p in planes %}
+  <div class="col-md-4">
+    <div class="card plan-card p-4 h-100 {% if plan == p %}editando{% endif %}">
+      <div class="d-flex align-items-start"><h2 class="h5 fw-bold me-auto mb-0">{{ p.nombre }}</h2><a href="{% url 'plan_editar' p.pk %}" class="btn btn-light btn-sm" aria-label="Editar {{ p.nombre }}"><i class="bi bi-pencil"></i></a></div>
+      <div class="small text-secondary">{{ p.descripcion }}</div>
+      <div class="precio-plan my-2">{{ p.precio|floatformat:0 }} <span class="fs-6 fw-normal text-secondary">Bs / mes</span></div>
+      <ul class="list-unstyled small mb-3">
+        <li><i class="bi bi-people text-marca"></i> {% if p.max_usuarios %}{{ p.max_usuarios }} usuario{{ p.max_usuarios|pluralize }}{% else %}Usuarios ilimitados{% endif %}</li>
+        <li><i class="bi bi-{% if p.mesas %}check-circle-fill text-success{% else %}x-circle text-secondary{% endif %}"></i> Mesas, meseros, cocina y delivery</li>
+        <li><i class="bi bi-{% if p.inventario %}check-circle-fill text-success{% else %}x-circle text-secondary{% endif %}"></i> Inventario y recetas</li>
+        <li><i class="bi bi-{% if p.reportes_avanzados %}check-circle-fill text-success{% else %}x-circle text-secondary{% endif %}"></i> Reportes avanzados</li>
+        <li><i class="bi bi-{% if p.facturacion %}check-circle-fill text-success{% else %}x-circle text-secondary{% endif %}"></i> Facturación electrónica</li>
+        <li><i class="bi bi-{% if p.admin_crea_usuarios %}check-circle-fill text-success{% else %}x-circle text-secondary{% endif %}"></i> El administrador crea sus usuarios</li>
+      </ul>
+      <div class="mt-auto small text-secondary">{{ p.n }} sucursal{{ p.n|pluralize:"es" }} en este plan</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <form method="post" class="card p-3 p-md-4" novalidate>
+      {% csrf_token %}
+      <h2 class="h5 fw-bold mb-3">{% if plan %}Editar plan {{ plan.nombre }}{% else %}Nuevo plan{% endif %}</h2>
+      {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      {% for campo in form %}{% include '_campo.html' %}{% endfor %}
+      <div class="d-flex gap-2 justify-content-end">
+        {% if plan %}<a href="{% url 'planes' %}" class="btn btn-light">Cancelar</a>{% endif %}
+        <button class="btn btn-primary px-4" type="submit"><i class="bi bi-check-lg"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

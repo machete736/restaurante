@@ -12,11 +12,18 @@
 <div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-4">
   <div class="me-auto">
     <h1>Usuarios</h1>
-    <p>Personal del restaurante y su rol en el sistema.</p>
+    <p>Personal de la sucursal y su rol en el sistema · plan <strong>{{ plan }}</strong>:
+      {% if plan.max_usuarios %}{{ activos }} de {{ plan.max_usuarios }} usuario{{ plan.max_usuarios|pluralize }} activo{{ plan.max_usuarios|pluralize }}{% else %}usuarios ilimitados{% endif %}</p>
   </div>
   <input type="search" id="buscar" class="form-control" style="max-width: 15rem" placeholder="Buscar..." aria-label="Buscar usuario">
-  <a href="{% url 'usuario_nuevo' %}" class="btn btn-primary"><i class="bi bi-person-plus"></i> Nuevo usuario</a>
+  {% if puede_gestionar %}
+  {% if cupo == 0 %}<span class="btn btn-light disabled" title="Llegaste al límite de tu plan"><i class="bi bi-person-lock"></i> Límite del plan</span>
+  {% else %}<a href="{% url 'usuario_nuevo' %}" class="btn btn-primary"><i class="bi bi-person-plus"></i> Nuevo usuario</a>{% endif %}
+  {% endif %}
 </div>
+{% if not puede_gestionar %}
+<div class="alert alert-info small"><i class="bi bi-info-circle"></i> En tu plan los usuarios los crea y modifica el proveedor del sistema. Pídele altas, bajas o cambios de contraseña.</div>
+{% endif %}
 
 <div class="row g-3">
   {% for u in usuarios %}
@@ -28,7 +35,7 @@
           <div class="fw-semibold text-truncate">{{ u.get_full_name|default:u.username }}</div>
           <div class="small text-secondary text-truncate">@{{ u.username }}</div>
         </div>
-        <a href="{% url 'usuario_editar' u.pk %}" class="btn btn-light btn-sm" aria-label="Editar {{ u.username }}"><i class="bi bi-pencil"></i></a>
+        {% if puede_gestionar %}<a href="{% url 'usuario_editar' u.pk %}" class="btn btn-light btn-sm" aria-label="Editar {{ u.username }}"><i class="bi bi-pencil"></i></a>{% endif %}
       </div>
       <div class="d-flex flex-wrap gap-2 mt-3 small">
         <span class="badge rounded-pill text-bg-light border"><i class="bi bi-person-badge"></i> {{ u.rol }}</span>

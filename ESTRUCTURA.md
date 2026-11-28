@@ -7,16 +7,21 @@ Cada área del restaurante tiene su archivo en **modelos**, **vistas**, **formul
 Restautante/
 ├── core/                         Configuración de Django (settings.py, urls.py)
 ├── restaurante/                  La aplicación
+│   ├── tenant.py                 Multi-tenant: sucursal activa y managers que filtran solos por sucursal
+│   ├── middleware.py             Activa la sucursal del usuario en cada request
 │   ├── models/                   Datos (qué se guarda)
+│   │   ├── saas.py               Plan, Empresa (cliente, entra por /<slug>/), Sucursal, Perfil (usuario → empresa/sucursales)
 │   │   ├── carta.py              Categoria, Plato (con foto)
 │   │   ├── mesas.py              Mesa
 │   │   ├── reservas.py           Reserva
 │   │   ├── pedidos.py            Pedido, PedidoItem, Pago
 │   │   ├── caja.py               Turno (corte de caja), Egreso (sueldos, compras, servicios...)
-│   │   ├── configuracion.py      Configuracion: nombre, logo, moneda, colores, datos del recibo
+│   │   ├── configuracion.py      Configuracion de cada sucursal: nombre, logo, moneda, colores, datos del recibo
 │   │   └── validadores.py        Solo letras, teléfono, tamaño y reducción de fotos
 │   ├── views/                    Pantallas (qué hace cada botón)
-│   │   ├── comun.py              Roles y permisos, pantalla de inicio
+│   │   ├── comun.py              Roles (por sucursal) y permisos, pantalla de inicio
+│   │   ├── acceso.py             Login de cada empresa, salir, elegir / cambiar de sucursal
+│   │   ├── plataforma.py         Panel del dueño del SaaS: empresas, sucursales, planes
 │   │   ├── mesas.py              Salón del mesero + gestión de mesas
 │   │   ├── pedidos.py            Tomar pedido (agrupa platos iguales, apartado para llevar), cocina, liberar mesa
 │   │   ├── cocina.py             Comandas, aviso con sonido, "listo"
@@ -36,6 +41,8 @@ Restautante/
 │   │   ├── _campo.html           Cómo se dibuja un campo de formulario
 │   │   ├── _barras.html, _columnas.html, _filtro_fechas.html   Gráficos y filtro de periodo reutilizables
 │   │   └── restaurante/
+│   │       ├── acceso/           elegir_sucursal.html
+│   │       ├── plataforma/       panel.html, form.html, planes.html
 │   │       ├── mesas/            salon.html, gestion.html, form.html, dibujos SVG de mesas
 │   │       ├── pedidos/          detalle.html, nuevo.html, comanda.html, _acciones.html, _item.html, _cliente.html
 │   │       ├── entregas/         tablero.html
@@ -51,7 +58,7 @@ Restautante/
 │   ├── static/
 │   │   ├── vendor/               Bootstrap e íconos (copiados: no dependen de internet)
 │   │   └── restaurante/          sonido.js (avisos sonoros)
-│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py
+│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py, test_humo.py, test_multitenant.py
 │   ├── migrations/               Historial de cambios de la base de datos (no editar a mano)
 │   ├── fixtures/demo.json        Carta y mesas de ejemplo
 │   ├── admin.py                  "Admin avanzado" de Django

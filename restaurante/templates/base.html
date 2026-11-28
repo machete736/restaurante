@@ -131,7 +131,13 @@
         <button type="button" class="btn-close btn-close-white d-md-none" data-bs-dismiss="offcanvas" data-bs-target="#menu" aria-label="Cerrar menú"></button>
       </div>
       <nav class="nav flex-column px-2 flex-grow-1 overflow-auto pb-3">
-        {% if user.is_staff %}
+        {% if user.is_superuser %}
+        <div class="seccion">Plataforma</div>
+        <a class="nav-link {% if url == 'plataforma' or url == 'empresa_nueva' or url == 'empresa_editar' or url == 'sucursal_nueva' or url == 'sucursal_editar' %}active{% endif %}" href="{% url 'plataforma' %}" title="Empresas"><i class="bi bi-buildings"></i><span class="etiqueta">Empresas</span></a>
+        <a class="nav-link {% if url == 'planes' or url == 'plan_editar' %}active{% endif %}" href="{% url 'planes' %}" title="Planes"><i class="bi bi-tags"></i><span class="etiqueta">Planes</span></a>
+        {% endif %}
+        {% if sucursal %}
+        {% if 'Administrador' in roles %}
         <a class="nav-link {% if url == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}" title="Dashboard"><i class="bi bi-speedometer2"></i><span class="etiqueta">Dashboard</span></a>
         {% endif %}
         <div class="seccion">Operación</div>
@@ -147,7 +153,7 @@
         <a class="nav-link {% if url == 'caja' or url == 'cobrar' or url == 'recibo' or url == 'cerrar_turno' or url == 'corte' %}active{% endif %}" href="{% url 'caja' %}" title="Caja"><i class="bi bi-cash-coin"></i><span class="etiqueta">Caja</span></a>
         <a class="nav-link {% if url == 'egresos' %}active{% endif %}" href="{% url 'egresos' %}" title="Egresos"><i class="bi bi-wallet2"></i><span class="etiqueta">Egresos</span></a>
         {% endif %}
-        {% if user.is_staff %}
+        {% if 'Administrador' in roles %}
         <div class="seccion">Administración</div>
         <a class="nav-link {% if url == 'reportes' %}active{% endif %}" href="{% url 'reportes' %}" title="Reportes"><i class="bi bi-bar-chart-line"></i><span class="etiqueta">Reportes</span></a>
         <a class="nav-link {% if url == 'platos_gestion' or url == 'plato_nuevo' or url == 'plato_editar' %}active{% endif %}" href="{% url 'platos_gestion' %}" title="Platos"><i class="bi bi-book"></i><span class="etiqueta">Platos y carta</span></a>
@@ -155,6 +161,7 @@
         <a class="nav-link {% if url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar' %}active{% endif %}" href="{% url 'usuarios' %}" title="Usuarios"><i class="bi bi-people"></i><span class="etiqueta">Usuarios</span></a>
         <a class="nav-link {% if url == 'turnos' %}active{% endif %}" href="{% url 'turnos' %}" title="Cortes de caja"><i class="bi bi-clipboard-data"></i><span class="etiqueta">Cortes de caja</span></a>
         <a class="nav-link {% if url == 'configuracion' %}active{% endif %}" href="{% url 'configuracion' %}" title="Configuración"><i class="bi bi-gear"></i><span class="etiqueta">Configuración</span></a>
+        {% endif %}
         {% endif %}
       </nav>
     </div>
@@ -168,19 +175,41 @@
       <button class="btn btn-icono d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu" aria-controls="menu" aria-label="Abrir menú"><i class="bi bi-list"></i></button>
       <button class="btn btn-icono d-none d-md-inline-flex" type="button" id="plegar-menu" aria-label="Plegar o desplegar el menú" title="Plegar menú"><i class="bi bi-layout-sidebar"></i></button>
       <span class="titulo me-auto">{% block titulo_barra %}{% endblock %}</span>
+      {% if sucursal %}
+      <div class="dropdown">
+        <button class="btn btn-light btn-sm rounded-pill d-flex align-items-center gap-1 {% if not otras_sucursales and not user.is_superuser %}pe-none{% endif %}" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Sucursal actual: {{ sucursal.nombre }}" title="Sucursal">
+          <i class="bi bi-shop"></i><span class="d-none d-sm-inline text-truncate" style="max-width: 10rem">{{ sucursal.nombre }}</span>
+          {% if otras_sucursales or user.is_superuser %}<i class="bi bi-chevron-down small"></i>{% endif %}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+          <li class="px-3 py-1 small text-secondary">{{ sucursal.empresa.nombre }}</li>
+          {% for s in otras_sucursales %}
+          <li>
+            <form method="post" action="{% url 'cambiar_sucursal' %}">{% csrf_token %}
+              <button class="dropdown-item" name="sucursal" value="{{ s.pk }}"><i class="bi bi-arrow-left-right me-2"></i>{{ s.nombre }}</button>
+            </form>
+          </li>
+          {% endfor %}
+          {% if user.is_superuser %}<li><a class="dropdown-item" href="{% url 'salir_de_sucursal' %}"><i class="bi bi-box-arrow-left me-2"></i>Volver al panel</a></li>{% endif %}
+        </ul>
+      </div>
+      {% elif user.is_superuser %}
+      <span class="badge rounded-pill text-bg-dark"><i class="bi bi-stars"></i> Panel SaaS</span>
+      {% endif %}
       <span class="reloj d-none d-sm-inline" id="reloj"></span>
       <div class="dropdown">
         <button class="btn d-flex align-items-center gap-2 px-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de usuario">
           <span class="avatar">{{ user.first_name|default:user.username|first|upper }}</span>
           <span class="d-none d-lg-block text-start lh-sm">
             <span class="d-block fw-semibold small">{{ user.get_full_name|default:user.username }}</span>
-            <span class="d-block text-secondary" style="font-size: .75rem">{% if user.is_staff %}Administrador{% else %}{{ roles|join:", " }}{% endif %}</span>
+            <span class="d-block text-secondary" style="font-size: .75rem">{% if 'Administrador' in roles %}Administrador{% else %}{{ roles|join:", " }}{% endif %}</span>
           </span>
           <i class="bi bi-chevron-down small text-secondary"></i>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow border-0">
           <li class="px-3 py-2 small text-secondary">{{ user.username }}</li>
           {% if 'Caja' in roles %}<li><a class="dropdown-item" href="{% url 'caja' %}"><i class="bi bi-cash-coin me-2"></i>Caja</a></li>{% endif %}
+          {% if user.is_superuser %}<li><a class="dropdown-item" href="{% url 'plataforma' %}"><i class="bi bi-stars me-2"></i>Panel SaaS</a></li>{% endif %}
           <li><hr class="dropdown-divider"></li>
           <li>
             <form method="post" action="{% url 'logout' %}">

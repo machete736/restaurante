@@ -70,8 +70,23 @@
     la cierra. Un egreso "efectivo de la caja" no puede superar el efectivo que hay en ella.
 36. Revisión de errores: prueba de humo que recorre todas las pantallas y botones con cada rol
     (`tests/test_humo.py`) y un test de regresión por cada error corregido.
-6. Roles: **Mesero, Cocina, Caja** + administrador (superusuario). Sin inventario por ahora.
-7. SQLite en desarrollo; PostgreSQL al pasar a producción.
+37. **SaaS multi-tenant** (una sola base, columna `sucursal`): Empresa (cliente) → Sucursales. Cada sucursal tiene sus
+    mesas, caja, pedidos, reservas, egresos, configuración y personal; la **carta es de la empresa**. Los datos se
+    filtran solos por la sucursal activa (`tenant.py` + `middleware.py`) y `tests/test_multitenant.py` verifica que
+    ninguna sucursal vea ni abra por id datos de otra.
+38. **Ingreso**: cada empresa entra por `/<slug>/` (su logo y colores), sin comprar dominio. Usuario único en todo el
+    sistema (ej. `juan.donpepe`). Empresa suspendida: nadie entra y las sesiones abiertas se cierran.
+39. **Roles por sucursal**: grupo Administrador / Mesero / Cocina / Caja. El **dueño** de la empresa entra a todas sus
+    sucursales y cambia desde la barra superior. `is_superuser` = **dueño del SaaS** (panel `/plataforma/`), que puede
+    "Entrar" a cualquier sucursal para dar soporte o crear usuarios.
+40. **Planes** (editables en el panel): Emprendedor 150 Bs (1 usuario, sin mesas), Estándar 200 Bs (5 usuarios, mesas,
+    inventario, reportes avanzados), Avanzado 250 Bs (ilimitado + facturación). El plan es **por sucursal**; el dueño
+    del SaaS lo sube o baja. Al bajar no se borra nada. El límite cuenta usuarios activos (sin el dueño).
+    Crear/editar usuarios: el dueño del SaaS siempre; el administrador si el plan lo incluye o si se lo habilitan.
+41. Pendiente: qué pantallas oculta cada plan (fase 2), pagos QR leyendo el Gmail de cada sucursal (fase 3),
+    inventario y recetas (fase 4), facturación SIN vía un facturador autorizado, solo plan Avanzado (fase 5).
+6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
+7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).
 
 ## Objetivo
 

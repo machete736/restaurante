@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 
 from ..forms import EgresoForm, FiltroFechasForm
 from ..models import Egreso
-from .comun import CAJA, caja_abierta, rol, solo_admin
+from .comun import CAJA, caja_abierta, es_admin, rol, solo_admin
 from .reportes import barras, csv_respuesta, nombre_de
 
 
@@ -47,7 +47,7 @@ def contexto(request, form, turno):
     filtro = FiltroFechasForm(request.GET or None)
     desde, hasta = filtro.rango()
     lista = Egreso.objects.filter(fecha__range=(desde, hasta)).select_related('empleado', 'registrado_por')
-    if not request.user.is_staff:
+    if not es_admin(request.user):
         lista = lista.filter(registrado_por=request.user)
     categoria, empleado = request.GET.get('categoria', ''), request.GET.get('empleado', '')
     if categoria:
@@ -63,7 +63,7 @@ def contexto(request, form, turno):
     return {
         'form': form, 'turno': turno, 'efectivo_caja': turno.resumen()['efectivo_esperado'] if turno else 0, 'egresos': lista, 'filtro': filtro, 'desde': desde, 'hasta': hasta,
         'categoria': categoria, 'empleado': empleado, 'categorias': Egreso.Categoria.choices,
-        'empleados': User.objects.filter(pagos_recibidos__isnull=False).distinct().order_by('first_name'),
+        'empleados': User.objects.filter(pk__in=Egreso.objects.filter(empleado__isnull=False).values('empleado')).order_by('first_name'),
         'total': sum((e.monto for e in lista), 0),
         'total_caja': sum((e.monto for e in lista if e.de_caja), 0),
         'por_categoria': barras(sorted(por_categoria.items(), key=lambda x: -x[1])),

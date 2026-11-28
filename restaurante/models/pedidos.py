@@ -6,6 +6,8 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from ..tenant import PorPedido, PorSucursal, sucursal_actual_id
+
 from .carta import Plato
 from .mesas import Mesa
 from .validadores import solo_letras, solo_telefono
@@ -19,6 +21,9 @@ class MetodoPago(models.TextChoices):
 
 class Pedido(models.Model):
     """Una cuenta. En mesa sigue abierta mientras haya gente; se puede pagar por partes."""
+
+    sucursal = models.ForeignKey('Sucursal', on_delete=models.PROTECT, default=sucursal_actual_id, editable=False, related_name='+')
+    objects = PorSucursal()
 
     class Estado(models.TextChoices):
         ABIERTO = 'abierto', 'Abierto'
@@ -137,6 +142,7 @@ class Pago(models.Model):
     """Un cobro de caja. Un pedido puede tener varios: antes, durante y después de consumir."""
 
     Metodo = MetodoPago
+    objects = PorPedido()
 
     pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name='pagos')
     turno = models.ForeignKey('Turno', on_delete=models.PROTECT, null=True, blank=True, related_name='pagos')
@@ -178,6 +184,8 @@ class PedidoItem(models.Model):
     enviado_en = models.DateTimeField(null=True, blank=True)
     para_llevar = models.BooleanField(default=False, help_text='Plato de una mesa que se lleva (va en el apartado "para llevar").')
     pago = models.ForeignKey(Pago, on_delete=models.PROTECT, null=True, blank=True, related_name='items')
+
+    objects = PorPedido()
 
     class Meta:
         app_label = 'restaurante'
