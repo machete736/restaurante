@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from ..forms import AgregarItemForm, NuevoPedidoForm
 from ..models import Categoria, Configuracion, Mesa, Pedido, PedidoItem, Plato
+from ..stock import StockInsuficiente, descontar, faltantes, platos_sin_stock
 from .comun import ABIERTO, ANULADO, CAJA, CERRADO, COCINA, MESERO, Item, requiere, rol
 
 MAX_CANTIDAD = 99
@@ -40,9 +41,11 @@ def detalle(request, pk):
     en_pedido = Counter()
     for i in items:
         en_pedido[i.plato_id] += i.cantidad
+    sin_stock = platos_sin_stock()
     for c in categorias:
         for p in c.disponibles:
             p.en_pedido = en_pedido[p.pk]
+            p.sin_stock = p.pk in sin_stock
     total = pedido.costo_envio + sum((i.subtotal for i in items), 0)
     pagado = pedido.pagado
     return render(request, 'restaurante/pedidos/detalle.html', {
@@ -74,6 +77,10 @@ def agregar_item(request, pk):
         messages.error(request, 'No se pudo agregar: revisa la cantidad (1-99) o si el plato sigue disponible.')
         return redirect('pedido', pk)
     nuevo = form.save(commit=False)
+    ya = sum(pedido.items.filter(plato=nuevo.plato, estado=Item.PENDIENTE).values_list('cantidad', flat=True))
+    if falta := faltantes([(nuevo.plato_id, ya + nuevo.cantidad)]):
+        messages.error(request, f'No alcanza el stock para {nuevo.plato.nombre}: falta {", ".join(falta)}.')
+        return redirect('pedido', pk)
     # Mismo plato, misma nota, mismo apartado y aún sin enviar ni pagar: se suma a la fila (1x -> 2x).
     igual = pedido.items.filter(
         plato=nuevo.plato, nota=nuevo.nota, para_llevar=nuevo.para_llevar, precio_unitario=nuevo.plato.precio,
@@ -107,9 +114,15 @@ def cambiar_cantidad(request, pk):
 @require_POST
 def enviar_a_cocina(request, pk):
     pedido = get_object_or_404(Pedido, pk=pk, estado=ABIERTO)
-    pendientes = pedido.items.filter(estado=Item.PENDIENTE)
-    ids = list(pendientes.values_list('pk', flat=True))
-    n = pendientes.update(estado=Item.EN_COCINA, enviado_en=timezone.now())
+    try:
+        with transaction.atomic():
+            pendientes = pedido.items.filter(estado=Item.PENDIENTE)
+            ids = list(pendientes.values_list('pk', flat=True))
+            descontar(list(pendientes.values_list('plato_id', 'cantidad')), f'Pedido #{pedido.pk}', request.user, pedido=pedido)
+            n = pendientes.filter(pk__in=ids).update(estado=Item.EN_COCINA, enviado_en=timezone.now())
+    except StockInsuficiente as e:
+        messages.error(request, f'{e} No se envió nada a cocina: quita o cambia esos platos.')
+        return redirect('pedido', pk)
     messages.success(request, f'{n} plato(s) enviados a cocina.')
     if n and Configuracion.actual().imprime_comanda:
         return redirect(f"{reverse('comanda', args=[pk])}?items={','.join(map(str, ids))}&imprimir=1")

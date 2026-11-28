@@ -68,7 +68,8 @@
             {% csrf_token %}
             <input type="hidden" name="plato" value="{{ p.pk }}">
             <input type="hidden" name="cantidad" value="1">
-            <button type="submit" class="foto onda" aria-label="Agregar 1 {{ p.nombre }}">
+            <button type="submit" class="foto onda" aria-label="Agregar 1 {{ p.nombre }}" {% if p.sin_stock %}disabled style="filter: grayscale(1); opacity: .55"{% endif %}>
+              {% if p.sin_stock %}<span class="badge text-bg-dark position-absolute top-50 start-50 translate-middle" style="z-index:2">Sin stock</span>{% endif %}
               {% if p.imagen %}
               <img src="{{ p.imagen.url }}" alt="" loading="lazy">
               {% else %}

@@ -5,7 +5,7 @@ from django.views.decorators.http import require_POST
 
 from ..forms.inventario import InsumoForm, MovimientoForm, RecetaLineaForm
 from ..models import Existencia, Insumo, Movimiento, Plato, RecetaLinea
-from ..stock import Tipo, ajustar, existencia, mover
+from ..stock import StockInsuficiente, Tipo, ajustar, existencia, mover
 from .comun import CAJA, requiere, rol, solo_admin
 
 
@@ -20,7 +20,11 @@ def inventario(request):
             messages.success(request, f'{d["insumo"].nombre}: stock ajustado a {d["cantidad"]:g}.' if m else 'El conteo coincide con el sistema.')
         else:
             signo = 1 if d['tipo'] == Tipo.COMPRA else -1
-            mover(d['insumo'], signo * d['cantidad'], d['tipo'], usuario=request.user, costo_unitario=d['costo_unitario'], nota=d['nota'])
+            try:
+                mover(d['insumo'], signo * d['cantidad'], d['tipo'], usuario=request.user, costo_unitario=d['costo_unitario'], nota=d['nota'])
+            except StockInsuficiente as e:
+                messages.error(request, f'{e} La merma no puede ser mayor al stock.')
+                return redirect('inventario')
             messages.success(request, f'{"Entrada" if signo > 0 else "Salida"} de {d["cantidad"]:g} {d["insumo"].unidad} de {d["insumo"].nombre} registrada.')
         return redirect('inventario')
     stock = {e.insumo_id: e for e in Existencia.objects.all()}
@@ -61,7 +65,7 @@ def kardex(request, pk):
     insumo = get_object_or_404(Insumo, pk=pk)
     return render(request, 'restaurante/inventario/kardex.html', {
         'insumo': insumo, 'ex': Existencia.objects.filter(insumo=insumo).first(),
-        'movimientos': Movimiento.objects.filter(insumo=insumo).select_related('usuario', 'pago')[:300],
+        'movimientos': Movimiento.objects.filter(insumo=insumo).select_related('usuario', 'pago', 'pedido')[:300],
         'platos': RecetaLinea.objects.filter(insumo=insumo).select_related('plato'),
     })
 

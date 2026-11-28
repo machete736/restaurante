@@ -17,7 +17,7 @@
     <tr>
       <td class="text-nowrap small">{{ m.creado|date:"d/m/Y H:i" }}</td>
       <td>{{ m.get_tipo_display }}</td>
-      <td class="small">{% if m.pago %}<a href="{% url 'recibo' m.pago.pk %}">{{ m.nota }}</a>{% else %}{{ m.nota }}{% endif %}{% if m.costo_unitario is not None %} · {{ conf.moneda }} {{ m.costo_unitario|floatformat:2 }}/{{ insumo.unidad }}{% endif %}</td>
+      <td class="small">{% if m.pedido %}<a href="{% url 'pedido' m.pedido.pk %}">{{ m.nota }}</a>{% elif m.pago %}<a href="{% url 'recibo' m.pago.pk %}">{{ m.nota }}</a>{% else %}{{ m.nota }}{% endif %}{% if m.costo_unitario is not None %} · {{ conf.moneda }} {{ m.costo_unitario|floatformat:2 }}/{{ insumo.unidad }}{% endif %}</td>
       <td class="text-end fw-semibold {% if m.cantidad < 0 %}text-danger{% else %}text-success{% endif %}">{% if m.cantidad > 0 %}+{% endif %}{{ m.cantidad|floatformat:"-3" }}</td>
       <td class="text-end">{{ m.saldo|floatformat:"-3" }}</td>
       <td class="small">{{ m.usuario.first_name|default:m.usuario.username|default:"—" }}</td>

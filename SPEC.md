@@ -101,8 +101,9 @@
     Lógica de cobro común en `cobros.py`; lectura y emparejamiento en `pagos_qr.py`.
 44. **Inventario y recetas** (planes con `inventario`): insumos y recetas son de la empresa; el stock (con su mínimo)
     y el kárdex son de cada sucursal. Compras (actualizan el costo), mermas y conteo físico (ajuste a lo contado).
-    **Las ventas descuentan al registrarse el cobro** (`cobros.py` → `stock.descontar_venta`), por cualquier camino:
-    caja, venta rápida o QR. El stock puede quedar negativo (no se frena la venta; el conteo lo corrige). Cada plato
+    **Se descuenta cuando el plato sale a cocina** (enviar, o cobrar algo aún no enviado) **o al vender en mostrador**
+    (`stock.descontar`). **El stock nunca queda negativo** (también lo exige la BD): si falta un insumo, el plato no se
+    puede agregar, enviar ni vender, y sale "Sin stock" en las pantallas de venta; una merma no puede superar el stock. Cada plato
     muestra costo y margen; el dashboard avisa los insumos en o bajo su mínimo. La cajera registra movimientos; crear
     insumos y recetas es del administrador. Los decimales aceptan coma ("0,5").
 45. Pendiente: facturación SIN vía un facturador autorizado, solo plan Avanzado (fase 5).

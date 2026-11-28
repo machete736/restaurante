@@ -3,7 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Pago, Pedido, PedidoItem, Plato
-from .stock import descontar_venta
+from .stock import StockInsuficiente, descontar
 
 Item = PedidoItem.Estado
 
@@ -40,12 +40,16 @@ def cobrar_pedido(pedido_pk, item_ids, metodo, costo_envio, recibido, liberar, u
         # update condicionado: un plato no se cobra dos veces aunque dos cajeros cobren a la vez.
         if pedido.items.filter(pk__in=[i.pk for i in pendientes], pago__isnull=True).update(pago=pago) != len(pendientes):
             raise CobroError('Otro cobro se hizo al mismo tiempo. Revisa el pedido y vuelve a cobrar.')
-        # Lo pagado y aún no enviado pasa a cocina.
-        pedido.items.filter(pago=pago, estado=Item.PENDIENTE).update(estado=Item.EN_COCINA, enviado_en=ahora)
+        # Lo pagado y aún no enviado pasa a cocina (y descuenta sus insumos).
+        a_cocina = pedido.items.filter(pago=pago, estado=Item.PENDIENTE)
+        try:
+            descontar(list(a_cocina.values_list('plato_id', 'cantidad')), f'Pedido #{pedido.pk}', usuario, pago=pago, pedido=pedido)
+        except StockInsuficiente as e:
+            raise CobroError(str(e)) from e
+        a_cocina.update(estado=Item.EN_COCINA, enviado_en=ahora)
         sin_mesa = pedido.tipo != Pedido.Tipo.MESA
         if (sin_mesa or liberar) and not pedido.items.filter(pago__isnull=True).exists():
             Pedido.objects.filter(pk=pedido.pk).update(estado=Pedido.Estado.PAGADO, cerrado_en=ahora, actualizado=ahora)
-        descontar_venta(pago)
     return pago
 
 
@@ -66,5 +70,8 @@ def vender(lineas, metodo, recibido, cliente, a_cocina, usuario, turno):
                        estado=Item.EN_COCINA if a_cocina else Item.ENTREGADO, enviado_en=ahora if a_cocina else None)
             for p, c, precio in lineas
         ])
-        descontar_venta(pago)
+        try:
+            descontar([(p.pk, c) for p, c, _ in lineas], f'Venta rápida #{pedido.pk}', usuario, pago=pago, pedido=pedido)
+        except StockInsuficiente as e:
+            raise CobroError(str(e)) from e
     return pago

@@ -13,6 +13,7 @@ from ..forms import CobrarForm
 from ..models import Categoria, Configuracion, MetodoPago, Pago, Plato
 from .comun import CAJA, caja_abierta, rol
 from .qr import crear_cobro_qr, qr_automatico
+from ..stock import faltantes, platos_sin_stock
 
 MAX_CANTIDAD = 99
 
@@ -43,8 +44,11 @@ def venta(request):
         carrito = leer_carrito(request)
         total = sum((p.precio * c for p, c in carrito), 0)
         form = CobrarForm(request.POST, platos=total, es_delivery=False)
+        falta = faltantes([(p.pk, c) for p, c in carrito])
         if not carrito:
             messages.error(request, 'Agrega al menos un producto.')
+        elif falta:
+            messages.error(request, 'No alcanza el stock: falta ' + ', '.join(falta) + '.')
         elif form.is_valid():
             datos = form.cleaned_data
             lineas = [(p.pk, c, str(p.precio)) for p, c in carrito]
@@ -66,6 +70,7 @@ def venta(request):
     conf = Configuracion.actual()
     return render(request, 'restaurante/venta/venta.html', {
         'turno': turno,
+        'sin_stock': platos_sin_stock(),
         'categorias': [(c, [p for p in c.platos.all() if p.disponible]) for c in categorias],
         'con_cocina': con_cocina(request),
         'cocina_por_defecto': con_cocina(request) and (conf.usa_pantalla or conf.imprime_comanda),

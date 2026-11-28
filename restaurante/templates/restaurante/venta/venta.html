@@ -44,10 +44,11 @@
     </div>
     <div class="productos" id="productos">
       {% for c, platos in categorias %}{% for p in platos %}
-      <button type="button" class="producto" data-id="{{ p.pk }}" data-cat="{{ c.pk }}" data-nombre="{{ p.nombre }}" data-precio="{{ p.precio|unlocalize }}" aria-label="Agregar {{ p.nombre }}">
+      <button type="button" class="producto" {% if p.pk in sin_stock %}disabled style="filter: grayscale(1); opacity: .55"{% endif %} data-id="{{ p.pk }}" data-cat="{{ c.pk }}" data-nombre="{{ p.nombre }}" data-precio="{{ p.precio|unlocalize }}" aria-label="Agregar {{ p.nombre }}">
         <div class="foto">{% if p.imagen %}<img src="{{ p.imagen.url }}" alt="" loading="lazy">{% else %}<i class="bi bi-cup-hot"></i>{% endif %}</div>
         <div class="info"><div class="nombre">{{ p.nombre }}</div><div class="small text-secondary precio">{{ conf.moneda }} {{ p.precio|floatformat:2 }}</div></div>
         <span class="cant d-none">0</span>
+        {% if p.pk in sin_stock %}<span class="badge text-bg-dark position-absolute top-0 start-0 m-2">Sin stock</span>{% endif %}
       </button>
       {% endfor %}{% empty %}
       <div class="text-secondary">No hay productos disponibles. Agrégalos en <a href="{% url 'platos_gestion' %}">Platos y carta</a>.</div>

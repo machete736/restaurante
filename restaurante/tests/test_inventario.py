@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.urls import reverse
 
 from .. import tenant
-from ..models import Empresa, Existencia, Insumo, Movimiento, Pedido, PedidoItem, Plan, RecetaLinea, Sucursal
+from ..models import Empresa, Existencia, Insumo, Movimiento, Pago, Pedido, PedidoItem, Plan, RecetaLinea, Sucursal
 from .base import Base
 
 D = Decimal
@@ -28,26 +28,70 @@ class InventarioBase(Base):
 
 
 class VentasDescuentanTests(InventarioBase):
-    def test_cobro_en_caja_descuenta_segun_receta(self):
+    def setUp(self):
+        super().setUp()
         self.usuario('Caja')
         self.comprar(self.carne, '5')
+        self.comprar(self.huevo, '10')
+
+    def test_cobro_en_caja_descuenta_lo_que_sale_a_cocina(self):
         pedido = Pedido.objects.create(mesa=self.mesa)
         item = PedidoItem.objects.create(pedido=pedido, plato=self.lomo, cantidad=2)
         PedidoItem.objects.create(pedido=pedido, plato=self.chicha)  # sin receta: no descuenta nada
         self.client.post(reverse('cobrar', args=[pedido.pk]), {'metodo_pago': 'efectivo', 'items': [item.pk, item.pk + 1]})
-        self.assertEqual((stock(self.carne), stock(self.huevo)), (D('4.6'), D('-2')))  # el stock puede quedar negativo: se vende igual
+        self.assertEqual((stock(self.carne), stock(self.huevo)), (D('4.6'), D('8')))
         venta = Movimiento.objects.get(insumo=self.carne, tipo='venta')
-        self.assertEqual((venta.cantidad, venta.saldo, venta.pago, venta.nota), (D('-0.4'), D('4.6'), pedido.pagos.get(), f'Recibo #{pedido.pagos.get().pk}'))
+        self.assertEqual((venta.cantidad, venta.saldo, venta.pago, venta.pedido), (D('-0.4'), D('4.6'), pedido.pagos.get(), pedido))
 
-    def test_venta_rapida_descuenta(self):
-        self.usuario('Caja')
+    def test_se_descuenta_al_enviar_a_cocina_y_no_otra_vez_al_cobrar(self):
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        item = PedidoItem.objects.create(pedido=pedido, plato=self.lomo, cantidad=1)
+        self.client.post(reverse('enviar_a_cocina', args=[pedido.pk]))
+        self.assertEqual(stock(self.huevo), D('9'))
+        self.client.post(reverse('cobrar', args=[pedido.pk]), {'metodo_pago': 'efectivo', 'items': [item.pk]})
+        self.assertEqual(stock(self.huevo), D('9'))
+
+    def test_sin_stock_no_sale_a_cocina(self):
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        PedidoItem.objects.create(pedido=pedido, plato=self.lomo, cantidad=30)  # 6 kg de carne: hay 5
+        r = self.client.post(reverse('enviar_a_cocina', args=[pedido.pk]), follow=True)
+        self.assertContains(r, 'No hay stock suficiente: Carne')
+        self.assertEqual(pedido.items.get().estado, PedidoItem.Estado.PENDIENTE)
+        self.assertEqual((stock(self.carne), stock(self.huevo)), (D('5'), D('10')))  # todo o nada
+
+    def test_no_deja_agregar_mas_de_lo_que_alcanza(self):
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        url = reverse('agregar_item', args=[pedido.pk])
+        self.client.post(url, {'plato': self.lomo.pk, 'cantidad': 9})
+        r = self.client.post(url, {'plato': self.lomo.pk, 'cantidad': 2}, follow=True)  # 11 huevos: hay 10
+        self.assertContains(r, 'No alcanza el stock para Silpancho')
+        self.assertEqual(pedido.items.get().cantidad, 9)
+
+    def test_cobro_sin_stock_no_se_registra(self):
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        item = PedidoItem.objects.create(pedido=pedido, plato=self.lomo, cantidad=11)
+        r = self.client.post(reverse('cobrar', args=[pedido.pk]), {'metodo_pago': 'efectivo', 'items': [item.pk]}, follow=True)
+        self.assertContains(r, 'No hay stock suficiente')
+        self.assertFalse(pedido.pagos.exists())
+
+    def test_venta_rapida_descuenta_y_marca_lo_agotado(self):
         self.client.post(reverse('venta'), {'linea': [f'{self.lomo.pk}:3'], 'metodo_pago': 'efectivo'})
-        self.assertEqual(stock(self.huevo), D('-3'))
+        self.assertEqual(stock(self.huevo), D('7'))
+        r = self.client.post(reverse('venta'), {'linea': [f'{self.lomo.pk}:8'], 'metodo_pago': 'efectivo'})
+        self.assertContains(r, 'No alcanza el stock')
+        self.assertEqual(Pago.objects.count(), 1)
+        self.client.post(reverse('inventario'), {'tipo': 'ajuste', 'insumo': self.huevo.pk, 'cantidad': '0'})
+        self.assertIn(self.lomo.pk, self.client.get(reverse('venta')).context['sin_stock'])
+
+    def test_la_base_de_datos_no_acepta_stock_negativo(self):
+        from django.db import IntegrityError
+        with self.assertRaises(IntegrityError):
+            Existencia.objects.filter(insumo=self.carne).update(cantidad=D('-1'))
 
     def test_plan_sin_inventario_no_descuenta_ni_muestra_la_pantalla(self):
+        Movimiento.objects.all().delete()
         self.sucursal.plan = Plan.objects.get(nombre='Emprendedor')
         self.sucursal.save()
-        self.usuario('Caja')
         self.client.post(reverse('venta'), {'linea': [f'{self.lomo.pk}:1'], 'metodo_pago': 'efectivo'})
         self.assertFalse(Movimiento.objects.exists())
         self.assertEqual(self.client.get(reverse('inventario')).status_code, 403)
@@ -62,6 +106,12 @@ class MovimientosTests(InventarioBase):
         self.comprar(self.carne, '10', '65')
         self.carne.refresh_from_db()
         self.assertEqual((stock(self.carne), self.carne.costo), (D('10'), D('65')))
+
+    def test_merma_mayor_al_stock_rechazada(self):
+        self.comprar(self.carne, '1')
+        r = self.client.post(reverse('inventario'), {'tipo': 'merma', 'insumo': self.carne.pk, 'cantidad': '2'}, follow=True)
+        self.assertContains(r, 'La merma no puede ser mayor al stock')
+        self.assertEqual(stock(self.carne), D('1'))
 
     def test_merma_resta_y_conteo_deja_lo_contado(self):
         self.comprar(self.carne, '10')

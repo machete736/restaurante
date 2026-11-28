@@ -4,7 +4,7 @@
 - RecetaLinea: cuánto insumo lleva cada plato (en la unidad del insumo). Productos de reventa: 1 u del insumo.
 - Existencia: stock de cada insumo en cada sucursal (y su mínimo para alertar).
 - Movimiento: kárdex por sucursal (compras, ventas, ajustes por conteo, mermas). Las ventas descuentan
-  al registrarse el cobro (cobros.py), en todos los caminos: caja, venta rápida y QR.
+  cuando el plato sale a cocina o se vende en mostrador (stock.py); el stock nunca queda negativo.
 """
 from decimal import Decimal
 
@@ -81,7 +81,10 @@ class Existencia(models.Model):
 
     class Meta:
         app_label = 'restaurante'
-        constraints = [models.UniqueConstraint(fields=['sucursal', 'insumo'], name='existencia_unica')]
+        constraints = [
+            models.UniqueConstraint(fields=['sucursal', 'insumo'], name='existencia_unica'),
+            models.CheckConstraint(condition=models.Q(cantidad__gte=0), name='stock_no_negativo'),
+        ]
 
     @property
     def estado(self):
@@ -105,6 +108,7 @@ class Movimiento(models.Model):
     costo_unitario = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     nota = models.CharField(max_length=150, blank=True)
     pago = models.ForeignKey('Pago', on_delete=models.SET_NULL, null=True, blank=True, related_name='consumos')
+    pedido = models.ForeignKey('Pedido', on_delete=models.SET_NULL, null=True, blank=True, related_name='consumos')
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     creado = models.DateTimeField(default=timezone.now)
 
