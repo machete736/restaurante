@@ -9,7 +9,10 @@ Restautante/
 ├── restaurante/                  La aplicación
 │   ├── tenant.py                 Multi-tenant: sucursal activa y managers que filtran solos por sucursal
 │   ├── middleware.py             Activa la sucursal del usuario en cada request
+│   ├── cobros.py                 Registrar cobros (caja, venta rápida y QR usan el mismo código)
+│   ├── pagos_qr.py               Leer avisos del banco por IMAP, verificar firma y emparejar con cobros QR
 │   ├── models/                   Datos (qué se guarda)
+│   │   ├── qr.py                 CuentaCorreo (Gmail de la sucursal), CobroQR (en espera), CorreoLeido
 │   │   ├── saas.py               Plan, Empresa (cliente, entra por /<slug>/), Sucursal, Perfil (usuario → empresa/sucursales)
 │   │   ├── carta.py              Categoria, Plato (con foto)
 │   │   ├── mesas.py              Mesa
@@ -29,6 +32,7 @@ Restautante/
 │   │   ├── reservas.py           Agenda de reservas, llegada del cliente
 │   │   ├── caja.py               Cobrar (también por partes), recibo, turnos, corte
 │   │   ├── venta.py              Venta rápida de mostrador (tocar productos → cobrar → recibo)
+│   │   ├── qr.py                 Pantalla de espera del QR, confirmar/cancelar, configurar el Gmail
 │   │   ├── egresos.py            Egresos con filtros y exportación
 │   │   ├── reportes.py           Reportes por periodo + exportar a Excel (CSV)
 │   │   ├── configuracion.py      Pantalla de configuración
@@ -44,6 +48,7 @@ Restautante/
 │   │   └── restaurante/
 │   │       ├── acceso/           elegir_sucursal.html
 │   │       ├── venta/            venta.html (venta rápida)
+│   │       ├── qr/               esperar.html, configurar.html
 │   │       ├── plan_no_incluye.html  Aviso cuando el plan no tiene una función
 │   │       ├── plataforma/       panel.html, form.html, planes.html
 │   │       ├── mesas/            salon.html, gestion.html, form.html, dibujos SVG de mesas
@@ -61,7 +66,7 @@ Restautante/
 │   ├── static/
 │   │   ├── vendor/               Bootstrap e íconos (copiados: no dependen de internet)
 │   │   └── restaurante/          sonido.js (avisos sonoros)
-│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py, test_humo.py, test_multitenant.py, test_venta_planes.py
+│   ├── tests/                    test_pedidos.py, test_cocina.py, test_caja.py, test_gestion.py, test_reportes.py, test_entregas_reservas.py, test_humo.py, test_multitenant.py, test_venta_planes.py, test_pagos_qr.py
 │   ├── migrations/               Historial de cambios de la base de datos (no editar a mano)
 │   ├── fixtures/demo.json        Carta y mesas de ejemplo
 │   ├── admin.py                  "Admin avanzado" de Django

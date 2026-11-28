@@ -163,6 +163,7 @@
         {% if plan_suc.mesas %}<a class="nav-link {% if url == 'mesas_gestion' or url == 'mesa_nueva' or url == 'mesa_editar' %}active{% endif %}" href="{% url 'mesas_gestion' %}" title="Mesas del salón"><i class="bi bi-layout-wtf"></i><span class="etiqueta">Mesas del salón</span></a>{% endif %}
         <a class="nav-link {% if url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar' %}active{% endif %}" href="{% url 'usuarios' %}" title="Usuarios"><i class="bi bi-people"></i><span class="etiqueta">Usuarios</span></a>
         <a class="nav-link {% if url == 'turnos' %}active{% endif %}" href="{% url 'turnos' %}" title="Cortes de caja"><i class="bi bi-clipboard-data"></i><span class="etiqueta">Cortes de caja</span></a>
+        <a class="nav-link {% if url == 'qr_configurar' %}active{% endif %}" href="{% url 'qr_configurar' %}" title="Pagos QR"><i class="bi bi-qr-code-scan"></i><span class="etiqueta">Pagos QR</span></a>
         <a class="nav-link {% if url == 'configuracion' %}active{% endif %}" href="{% url 'configuracion' %}" title="Configuración"><i class="bi bi-gear"></i><span class="etiqueta">Configuración</span></a>
         {% endif %}
         {% endif %}

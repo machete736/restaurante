@@ -148,6 +148,8 @@ MAILERS = {
 # Nombre, logo, moneda, colores y ciudad de cada sucursal: en la pantalla Configuración (modelo Configuracion).
 # Nombre del sistema (SaaS) en el login general y en el panel del dueño del SaaS.
 SAAS_NOMBRE = config('SAAS_NOMBRE', default='Sistema de Restaurantes')
+# Clave para cifrar las contraseñas de los Gmail de las sucursales (pagos QR). Si falta se deriva de SECRET_KEY.
+CIFRADO_CLAVE = config('CIFRADO_CLAVE', default='')
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'inicio'

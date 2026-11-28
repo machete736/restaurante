@@ -11,8 +11,10 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from ..forms import AbrirTurnoForm, CerrarTurnoForm, CobrarForm
-from ..models import Configuracion, Pago, Pedido, Turno
-from .comun import ABIERTO, ANULADO, CAJA, CERRADO, Item, caja_abierta, puede_cerrar, rol, solo_admin
+from ..cobros import CobroError, cobrar_pedido
+from ..models import Configuracion, MetodoPago, Pago, Pedido, Turno
+from .qr import crear_cobro_qr, qr_automatico
+from .comun import ABIERTO, ANULADO, CAJA, Item, caja_abierta, puede_cerrar, rol, solo_admin
 
 
 @rol(CAJA)
@@ -54,30 +56,18 @@ def cobrar(request, pk):
             messages.error(request, 'No hay platos por cobrar en este pedido.')
             return redirect('caja')
         datos = form.cleaned_data
-        ahora = timezone.now()
-        with transaction.atomic():
-            pedido = Pedido.objects.select_for_update().get(pk=pk)
-            if pedido.estado != ABIERTO:
-                messages.error(request, 'Este pedido ya fue cerrado o anulado.')
-                return redirect('caja')
-            if es_delivery:  # el envío que se cobra ahora reemplaza al pendiente
-                pedido.costo_envio = pedido.costo_envio - pedido.envio_pendiente + datos['costo_envio']
-                pedido.save(update_fields=['costo_envio', 'actualizado'])
-            pago = Pago.objects.create(
-                pedido=pedido, turno=turno, metodo=datos['metodo_pago'], monto=datos['total'],
-                costo_envio=datos['costo_envio'], recibido=datos['monto_recibido'], cobrado_por=request.user,
-            )
-            # update condicionado: un plato no se cobra dos veces aunque dos cajeros cobren a la vez.
-            cobrados = pedido.items.filter(pk__in=[i.pk for i in pendientes], pago__isnull=True).update(pago=pago)
-            if cobrados != len(pendientes):
-                transaction.set_rollback(True)
-                messages.error(request, 'Otro cobro se hizo al mismo tiempo. Revisa el pedido y vuelve a cobrar.')
-                return redirect('caja')
-            # Lo pagado y aún no enviado pasa a cocina con la comanda impresa.
-            pedido.items.filter(pago=pago, estado=Item.PENDIENTE).update(estado=Item.EN_COCINA, enviado_en=ahora)
-            sin_mesa = pedido.tipo != Pedido.Tipo.MESA
-            if (sin_mesa or datos['liberar']) and not pedido.items.filter(pago__isnull=True).exists():
-                Pedido.objects.filter(pk=pk).update(estado=CERRADO, cerrado_en=ahora, actualizado=ahora)
+        ids = [i.pk for i in pendientes]
+        if datos['metodo_pago'] == MetodoPago.QR and qr_automatico(request.sucursal):
+            cobro = crear_cobro_qr(request, datos['total'], {
+                'tipo': 'pedido', 'pedido': pedido.pk, 'items': ids, 'costo_envio': str(datos['costo_envio']), 'liberar': datos['liberar'],
+            })
+            return redirect('qr_esperar', cobro.pk)
+        try:
+            pago = cobrar_pedido(pedido.pk, ids, datos['metodo_pago'], datos['costo_envio'], datos['monto_recibido'],
+                                 datos['liberar'], request.user, turno)
+        except CobroError as e:
+            messages.error(request, str(e))
+            return redirect('caja')
         return redirect(f"{reverse('recibo', args=[pago.pk])}?imprimir=1")
     return render(request, 'restaurante/caja/cobrar.html', {
         'pedido': pedido,

@@ -2,15 +2,17 @@
 
 Crea un pedido tipo "Venta rápida" ya cerrado, con un solo cobro. Disponible en todos los planes.
 """
+from decimal import Decimal
+
 from django.contrib import messages
-from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
+from ..cobros import CobroError, vender
 from ..forms import CobrarForm
-from ..models import Categoria, Configuracion, Pago, Pedido, PedidoItem, Plato
-from .comun import CAJA, CERRADO, Item, caja_abierta, rol
+from ..models import Categoria, Configuracion, MetodoPago, Pago, Plato
+from .comun import CAJA, caja_abierta, rol
+from .qr import crear_cobro_qr, qr_automatico
 
 MAX_CANTIDAD = 99
 
@@ -45,20 +47,18 @@ def venta(request):
             messages.error(request, 'Agrega al menos un producto.')
         elif form.is_valid():
             datos = form.cleaned_data
-            ahora = timezone.now()
+            lineas = [(p.pk, c, str(p.precio)) for p, c in carrito]
+            cliente = request.POST.get('cliente', '').strip()[:100]
             a_cocina = con_cocina(request) and request.POST.get('cocina') == 'on'
-            with transaction.atomic():
-                pedido = Pedido.objects.create(
-                    tipo=Pedido.Tipo.MOSTRADOR, cliente=request.POST.get('cliente', '').strip()[:100], mesero=request.user,
-                    estado=CERRADO, cerrado_en=ahora,
-                )
-                pago = Pago.objects.create(pedido=pedido, turno=turno, metodo=datos['metodo_pago'], monto=total,
-                                           recibido=datos['monto_recibido'], cobrado_por=request.user)
-                PedidoItem.objects.bulk_create([
-                    PedidoItem(pedido=pedido, plato=p, cantidad=c, precio_unitario=p.precio, pago=pago,
-                               estado=Item.EN_COCINA if a_cocina else Item.ENTREGADO, enviado_en=ahora if a_cocina else None)
-                    for p, c in carrito
-                ])
+            if datos['metodo_pago'] == MetodoPago.QR and qr_automatico(request.sucursal):
+                cobro = crear_cobro_qr(request, total, {'tipo': 'venta', 'lineas': lineas, 'cliente': cliente, 'cocina': a_cocina})
+                return redirect('qr_esperar', cobro.pk)
+            try:
+                pago = vender([(pid, c, Decimal(pr)) for pid, c, pr in lineas], datos['metodo_pago'], datos['monto_recibido'],
+                              cliente, a_cocina, request.user, turno)
+            except CobroError as e:
+                messages.error(request, str(e))
+                return redirect('venta')
             return redirect(f"{reverse('recibo', args=[pago.pk])}?imprimir=1&volver=venta")
         for e in form.non_field_errors() + form.errors.get('monto_recibido', []):
             messages.error(request, e)

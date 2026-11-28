@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block titulo %}Pagos QR{% endblock %}
+{% block titulo_barra %}Pagos QR{% endblock %}
+{% block estilos %}
+<style>
+  .paso { width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--marca); color: #fff; display: inline-grid; place-items: center; font-weight: 700; flex: none; font-size: .85rem; }
+  .qr-mini { width: 9rem; height: 9rem; object-fit: contain; border-radius: .8rem; background: #fff; box-shadow: 0 0 0 1px var(--borde); }
+  .tabla-correos td { vertical-align: top; font-size: .85rem; }
+  .estado-qr { font-size: .75rem; }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-4">
+  <div class="me-auto">
+    <h1>Pagos QR automáticos</h1>
+    <p>El sistema lee los avisos de pago que el banco manda a tu Gmail y confirma el cobro solo.</p>
+  </div>
+  {% if cuenta.configurada %}<span class="badge rounded-pill text-bg-success fs-6"><i class="bi bi-check-circle"></i> Activo</span>
+  {% else %}<span class="badge rounded-pill text-bg-secondary fs-6"><i class="bi bi-pause-circle"></i> Confirmación a mano</span>{% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" enctype="multipart/form-data" class="card p-3 p-md-4" novalidate>
+      {% csrf_token %}
+      {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      {% if cuenta.ultimo_error %}<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> Último intento: {{ cuenta.ultimo_error }}</div>{% endif %}
+      <div class="d-flex gap-3 align-items-start mb-3">
+        {% if cuenta.qr_imagen %}<img src="{{ cuenta.qr_imagen.url }}" alt="QR actual" class="qr-mini">{% endif %}
+        <div class="flex-grow-1">{% include '_campo.html' with campo=form.qr_imagen %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.activo %}
+      <div class="row">
+        <div class="col-md-6">{% include '_campo.html' with campo=form.correo %}</div>
+        <div class="col-md-6">{% include '_campo.html' with campo=form.clave %}</div>
+      </div>
+      {% include '_campo.html' with campo=form.remitentes %}
+      {% include '_campo.html' with campo=form.exigir_firma %}
+      <div class="form-text mb-3" style="margin-top:-.75rem">{{ form.exigir_firma.help_text }}</div>
+      <div class="row">
+        <div class="col-6">{% include '_campo.html' with campo=form.minutos_espera %}</div>
+        <div class="col-6">{% include '_campo.html' with campo=form.servidor %}</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 justify-content-end">
+        <button class="btn btn-light border" name="probar" value="1" type="submit"><i class="bi bi-envelope-check"></i> Guardar y ver últimos correos</button>
+        <button class="btn btn-primary px-4" type="submit"><i class="bi bi-check-lg"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card p-3 p-md-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Cómo activarlo (una sola vez)</h2>
+      <div class="d-flex gap-2 mb-3"><span class="paso">1</span><div class="small">Usa un <strong>Gmail</strong> donde lleguen los avisos de pago del banco o de Yape (mejor uno solo para eso).</div></div>
+      <div class="d-flex gap-2 mb-3"><span class="paso">2</span><div class="small">En ese Gmail activa la <strong>verificación en 2 pasos</strong>: myaccount.google.com → Seguridad.</div></div>
+      <div class="d-flex gap-2 mb-3"><span class="paso">3</span><div class="small">Crea una <strong>contraseña de aplicación</strong>: myaccount.google.com/apppasswords → nombre "Restaurante" → copia las 16 letras aquí.</div></div>
+      <div class="d-flex gap-2 mb-3"><span class="paso">4</span><div class="small">Pídele a alguien que te pague <strong>Bs 1</strong> por QR y toca <strong>"Guardar y ver últimos correos"</strong>: ahí verás quién manda el aviso (ej. <code>notificaciones@banco.com.bo</code>); escríbelo en "Remitentes del banco".</div></div>
+      <div class="d-flex gap-2"><span class="paso">5</span><div class="small">Marca "Verificar los pagos QR leyendo el correo" y guarda. Al cobrar con QR aparecerá la pantalla de espera.</div></div>
+      <hr>
+      <div class="small text-secondary"><i class="bi bi-shield-lock"></i> La contraseña se guarda cifrada y solo sirve para <em>leer</em> el correo; puedes revocarla cuando quieras desde tu cuenta de Google.
+        Si el aviso no llega, la cajera siempre puede confirmar el pago a mano.</div>
+    </div>
+  </div>
+</div>
+
+{% if error %}<div class="alert alert-danger mt-3"><i class="bi bi-x-octagon"></i> {{ error }}</div>{% endif %}
+{% if prueba is not None %}
+<div class="card p-3 mt-3">
+  <h2 class="h6 fw-bold mb-1"><i class="bi bi-check-circle text-success"></i> Conexión correcta · últimos correos (3 días)</h2>
+  <div class="small text-secondary mb-2">Así lee el sistema cada correo. Los avisos del banco deben mostrar el monto y estar marcados como remitente permitido y firma válida.</div>
+  <div class="table-responsive">
+  <table class="table table-sm tabla-correos mb-0">
+    <thead><tr><th>Fecha</th><th>Remitente / asunto</th><th class="text-end">Monto leído</th><th>Pagador · glosa</th><th>Remitente permitido</th><th>Firma</th></tr></thead>
+    <tbody>
+    {% for c in prueba %}
+    <tr>
+      <td class="text-nowrap">{{ c.fecha|date:"d/m H:i" }}</td>
+      <td><div class="fw-semibold">{{ c.remitente }}</div><div class="text-secondary">{{ c.asunto|truncatechars:70 }}</div></td>
+      <td class="text-end precio">{% if c.monto is not None %}{{ conf.moneda }} {{ c.monto|floatformat:2 }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+      <td>{{ c.pagador|default:"—" }}{% if c.glosa %} · <em>{{ c.glosa|truncatechars:40 }}</em>{% endif %}</td>
+      <td>{% if c.permitido %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-dash-circle text-secondary"></i>{% endif %}</td>
+      <td>{% if c.firma_ok %}<i class="bi bi-patch-check-fill text-success" title="Firma válida"></i>{% else %}<i class="bi bi-patch-exclamation text-warning" title="Sin firma válida"></i>{% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="6" class="text-secondary">No hay correos en los últimos 3 días.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Últimos cobros QR</h2>
+      {% for c in cobros %}
+      <div class="d-flex align-items-center gap-2 py-1 {% if not forloop.last %}border-bottom{% endif %} small">
+        <span class="text-nowrap">{{ c.creado|date:"d/m H:i" }}</span>
+        <span class="me-auto precio fw-semibold">{{ conf.moneda }} {{ c.monto|floatformat:2 }}</span>
+        {% if c.estado == 'confirmado' %}<span class="badge text-bg-success estado-qr">{% if c.automatico %}Automático{% else %}A mano · {{ c.confirmado_por.first_name|default:c.confirmado_por.username }}{% endif %}</span>
+        {% elif c.estado == 'cancelado' %}<span class="badge text-bg-secondary estado-qr">Cancelado</span>
+        {% else %}<span class="badge text-bg-warning estado-qr">Esperando</span>{% endif %}
+      </div>
+      {% empty %}<div class="small text-secondary">Aún no hay cobros QR verificados por correo.</div>{% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Avisos de pago leídos</h2>
+      {% for a in recientes %}
+      <div class="d-flex align-items-center gap-2 py-1 {% if not forloop.last %}border-bottom{% endif %} small">
+        <span class="text-nowrap">{{ a.recibido|date:"d/m H:i" }}</span>
+        <span class="me-auto text-truncate">{{ a.pagador|default:a.remitente }}</span>
+        {% if a.monto is not None %}<span class="precio fw-semibold">{{ conf.moneda }} {{ a.monto|floatformat:2 }}</span>{% else %}<span class="badge text-bg-warning estado-qr" title="{{ a.asunto }}">No se pudo leer</span>{% endif %}
+        {% if not a.firma_ok %}<i class="bi bi-patch-exclamation text-warning" title="Sin firma válida: no confirma pagos"></i>{% endif %}
+        {% if a.cobro %}<i class="bi bi-link-45deg text-success" title="Usado para un cobro"></i>{% endif %}
+      </div>
+      {% empty %}<div class="small text-secondary">Todavía no se leyó ningún aviso.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

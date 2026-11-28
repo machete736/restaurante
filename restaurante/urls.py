@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, plataforma, reportes, reservas, usuarios, venta
+from .views import acceso, caja, carta, cocina, comun, configuracion, dashboard, egresos, entregas, mesas, pedidos, plataforma, qr, reportes, reservas, usuarios, venta
 
 urlpatterns = [
     path('', comun.inicio, name='inicio'),
@@ -50,6 +50,10 @@ urlpatterns = [
     # Caja
     path('caja/', caja.caja, name='caja'),
     path('caja/venta/', venta.venta, name='venta'),
+    path('caja/qr/<int:pk>/', qr.esperar, name='qr_esperar'),
+    path('caja/qr/<int:pk>/estado/', qr.estado, name='qr_estado'),
+    path('caja/qr/<int:pk>/confirmar/', qr.confirmar, name='qr_confirmar'),
+    path('caja/qr/<int:pk>/cancelar/', qr.cancelar, name='qr_cancelar'),
     path('caja/<int:pk>/cobrar/', caja.cobrar, name='cobrar'),
     path('caja/<int:pk>/anular/', caja.anular, name='anular'),
     path('caja/recibo/<int:pk>/', caja.recibo, name='recibo'),
@@ -62,6 +66,7 @@ urlpatterns = [
     # Administración
     path('reportes/', reportes.reportes, name='reportes'),
     path('configuracion/', configuracion.configuracion, name='configuracion'),
+    path('configuracion/pagos-qr/', qr.configurar, name='qr_configurar'),
     path('gestion/turnos/', caja.turnos, name='turnos'),
     path('gestion/usuarios/', usuarios.lista, name='usuarios'),
     path('gestion/usuarios/nuevo/', usuarios.formulario, name='usuario_nuevo'),

@@ -90,8 +90,16 @@
 42. **Venta rápida** (todos los planes, rol Caja): tocar productos → cobrar → recibo, en una pantalla. Crea un pedido
     tipo "Venta rápida" ya cerrado con un solo cobro; opcional "enviar a cocina" (si el plan tiene cocina); sin
     cocina no imprime comanda. En el plan Emprendedor la cajera entra directo aquí.
-43. Pendiente: pagos QR leyendo el Gmail de cada sucursal (fase 3), inventario y recetas (fase 4), facturación SIN
-    vía un facturador autorizado, solo plan Avanzado (fase 5).
+43. **Pagos QR automáticos** (sin API del banco): cada sucursal configura en "Pagos QR" su Gmail + contraseña de
+    aplicación (guardada cifrada con `cryptography`, clave `CIFRADO_CLAVE` o derivada de SECRET_KEY), los remitentes
+    del banco y la imagen de su QR fijo. Al cobrar con QR (caja o venta rápida) se abre una pantalla de espera con el
+    monto y un código de 3 cifras para la glosa; consulta el correo por IMAP cada 4 s (máx. 1 lectura / 5 s por
+    sucursal, sin procesos de fondo). Se confirma solo si el aviso: es de un remitente permitido, trae firma
+    DKIM/DMARC válida según Gmail, llegó después de crear el cobro, tiene el monto exacto y no se usó antes; con dos
+    cobros del mismo monto decide el código de la glosa o la cajera elige. Siempre se puede confirmar a mano o
+    cancelar. "Guardar y ver últimos correos" muestra cómo se lee cada correo (para conocer el formato del banco).
+    Lógica de cobro común en `cobros.py`; lectura y emparejamiento en `pagos_qr.py`.
+44. Pendiente: inventario y recetas (fase 4), facturación SIN vía un facturador autorizado, solo plan Avanzado (fase 5).
 6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
 7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).
 

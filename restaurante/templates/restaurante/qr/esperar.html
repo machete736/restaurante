@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Cobro QR{% endblock %}
+{% block titulo_barra %}Cobro con QR{% endblock %}
+{% block estilos %}
+<style>
+  .qr-caja { border: 0; border-radius: 1.5rem; }
+  .qr-img { width: min(320px, 80vw); aspect-ratio: 1; object-fit: contain; border-radius: 1rem; background: #fff; padding: .5rem; box-shadow: 0 0 0 1px var(--borde); }
+  .monto-qr { font-size: clamp(2.4rem, 8vw, 3.6rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .glosa { font-size: 1.6rem; font-weight: 800; letter-spacing: .15em; background: var(--marca-suave); color: var(--marca-oscuro); border-radius: .8rem; padding: .1rem .8rem; }
+  .pulso-espera { width: .8rem; height: .8rem; border-radius: 50%; background: var(--marca); display: inline-block; animation: latido 1.2s infinite; }
+  @keyframes latido { 50% { transform: scale(.6); opacity: .5; } }
+  .ok-grande { font-size: 5rem; color: #2f9e44; animation: aparecer .4s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes aparecer { from { transform: scale(.3); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .pulso-espera, .ok-grande { animation: none; } }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-9 col-lg-6">
+    <div class="card qr-caja p-4 text-center shadow-sm" id="caja-qr">
+      <div id="esperando">
+        {% if cuenta.qr_imagen %}<img src="{{ cuenta.qr_imagen.url }}" alt="Código QR para pagar" class="qr-img mx-auto d-block">
+        {% else %}<div class="alert alert-warning small">Sube la imagen del QR del restaurante en <a href="{% url 'qr_configurar' %}">Pagos QR</a> para mostrarla aquí.</div>{% endif %}
+        <div class="text-secondary mt-3">El cliente paga</div>
+        <div class="monto-qr">{{ conf.moneda }} {{ cobro.monto|floatformat:2 }}</div>
+        <div class="mt-3">Que escriba en la glosa: <span class="glosa">{{ cobro.codigo }}</span></div>
+        <div class="small text-secondary mt-1">(ayuda a reconocer su pago si hay otro cobro del mismo monto)</div>
+        <div class="mt-4 d-flex align-items-center justify-content-center gap-2" id="estado-texto" role="status" aria-live="polite">
+          <span class="pulso-espera"></span> <span>Esperando el aviso del banco… <strong id="reloj-qr"></strong></span>
+        </div>
+        <div class="alert alert-danger small mt-3 d-none" id="error-correo"></div>
+        <div id="sin-asignar" class="mt-3"></div>
+        <div class="d-grid gap-2 mt-4">
+          <form method="post" action="{% url 'qr_confirmar' cobro.pk %}" onsubmit="return confirm('¿Confirmas que viste el pago de {{ conf.moneda }} {{ cobro.monto|floatformat:2 }} en la cuenta?')">
+            {% csrf_token %}
+            <button class="btn btn-outline-success w-100"><i class="bi bi-hand-thumbs-up"></i> Ya vi el pago: confirmar a mano</button>
+          </form>
+          <form method="post" action="{% url 'qr_cancelar' cobro.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-light w-100"><i class="bi bi-x-lg"></i> Cancelar / cobrar con otro método</button>
+          </form>
+        </div>
+      </div>
+      <div id="listo" class="d-none py-4">
+        <i class="bi bi-check-circle-fill ok-grande"></i>
+        <h2 class="h3 fw-bold mt-2">¡Pago recibido!</h2>
+        <p class="text-secondary" id="listo-detalle">Imprimiendo el recibo…</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'restaurante/sonido.js' %}"></script>
+<script>
+(() => {
+  const url = "{% url 'qr_estado' cobro.pk %}";
+  const csrf = "{{ csrf_token }}";
+  const confirmarUrl = "{% url 'qr_confirmar' cobro.pk %}";
+  let restante = {{ restante }};
+  const reloj = document.getElementById('reloj-qr');
+  const pintarReloj = () => {
+    reloj.textContent = restante > 0 ? `${Math.floor(restante / 60)}:${String(restante % 60).padStart(2, '0')}` : '';
+    if (restante <= 0) document.querySelector('#estado-texto span:last-child').innerHTML =
+      'Se acabó el tiempo de espera. Si el cliente te muestra el pago, confírmalo a mano (se sigue revisando el correo).';
+  };
+  setInterval(() => { if (restante > 0) restante--; pintarReloj(); }, 1000);
+  pintarReloj();
+
+  function sinAsignar(lista) {
+    const cont = document.getElementById('sin-asignar');
+    cont.innerHTML = '';
+    if (!lista.length) return;
+    const t = document.createElement('div');
+    t.className = 'small fw-semibold mb-1';
+    t.textContent = 'Llegaron pagos de este monto que no se pudieron asignar solos. ¿Es alguno de estos?';
+    cont.append(t);
+    lista.forEach(a => {
+      const f = document.createElement('form');
+      f.method = 'post'; f.action = confirmarUrl; f.className = 'd-flex align-items-center gap-2 border rounded-3 p-2 mb-1 text-start';
+      f.innerHTML = `<input type="hidden" name="csrfmiddlewaretoken"><input type="hidden" name="aviso"><span class="me-auto small"></span><button class="btn btn-success btn-sm">Es este</button>`;
+      f.elements[0].value = csrf; f.elements[1].value = a.id;
+      f.querySelector('span').textContent = `${a.hora} · ${a.pagador}${a.glosa ? ' · glosa: ' + a.glosa : ''}`;
+      cont.append(f);
+    });
+  }
+
+  let terminado = false;
+  async function consultar() {
+    if (terminado) return;
+    try {
+      const r = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
+      if (!r.ok) return;
+      const d = await r.json();
+      restante = d.restante;
+      const err = document.getElementById('error-correo');
+      err.textContent = d.error || ''; err.classList.toggle('d-none', !d.error);
+      if (d.estado === 'confirmado') {
+        terminado = true;
+        document.getElementById('esperando').classList.add('d-none');
+        document.getElementById('listo').classList.remove('d-none');
+        if (d.automatico) document.getElementById('listo-detalle').textContent = 'Confirmado por el aviso del banco. Imprimiendo el recibo…';
+        try { window.sonar && window.sonar('listo'); } catch {}
+        setTimeout(() => location.href = d.recibo, 1500);
+      } else if (d.estado === 'cancelado') {
+        terminado = true; location.reload();
+      } else {
+        sinAsignar(d.sin_asignar);
+      }
+    } catch {}
+  }
+  consultar();
+  setInterval(consultar, 4000);
+})();
+</script>
+{% endblock %}
