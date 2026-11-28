@@ -39,6 +39,7 @@
       </div>
       {% include '_campo.html' with campo=form.descripcion %}
       {% include '_campo.html' with campo=form.disponible %}
+      {% if plan_suc.facturacion %}{% include '_campo.html' with campo=form.codigo_producto_sin %}{% else %}<input type="hidden" name="codigo_producto_sin" value="{{ form.codigo_producto_sin.value|default:'' }}">{% endif %}
       <div class="d-flex gap-2 justify-content-end">
         <a href="{% url 'platos_gestion' %}" class="btn btn-light">Cancelar</a>
         <button class="btn btn-primary px-4" type="submit"><i class="bi bi-check-lg"></i> Guardar</button>

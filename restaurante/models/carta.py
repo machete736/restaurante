@@ -32,6 +32,8 @@ class Plato(models.Model):
     disponible = models.BooleanField(default=True)
     # shortcut: al reemplazar la foto, la anterior queda en disco; limpiar si el espacio importa.
     imagen = models.ImageField(upload_to='platos/', blank=True, validators=[validar_tamano])
+    codigo_producto_sin = models.CharField('Código de producto SIN', max_length=20, blank=True,
+                                           help_text='Para la factura. Vacío: se usa el código general de la sucursal.')
 
     objects = PorCategoria()
 

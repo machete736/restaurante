@@ -75,7 +75,7 @@ urlpatterns = [
     path('facturas/', facturacion.lista, name='facturas'),
     path('facturas/<int:pk>/', facturacion.ver, name='factura'),
     path('facturas/<int:pk>/anular/', facturacion.anular, name='factura_anular'),
-    path('facturas/<int:pk>/reenviar/', facturacion.reenviar, name='factura_reenviar'),
+    path('facturas/contingencia/enviar/', facturacion.enviar_contingencia, name='contingencia_enviar'),
     path('caja/recibo/<int:pk>/facturar/', facturacion.facturar_pago, name='facturar_pago'),
     path('configuracion/facturacion/', facturacion.configurar, name='facturacion_configurar'),
 

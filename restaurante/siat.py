@@ -6,7 +6,9 @@ Los nombres de operaciones y campos siguen los servicios v2; si el WSDL del pilo
 import base64
 import gzip
 import hashlib
+import io
 import random
+import tarfile
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -18,14 +20,16 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from .models import Catalogo, Cufd, DatosFacturacion, Factura, MetodoPago
+from .models import Catalogo, Cufd, DatosFacturacion, EventoSignificativo, Factura, MetodoPago
 
 NS = 'https://siat.impuestos.gob.bo/'
 SERVICIOS = {
     'codigos': 'FacturacionCodigos',
     'sincronizacion': 'FacturacionSincronizacion',
     'compraventa': 'ServicioFacturacionCompraVenta',
+    'operaciones': 'FacturacionOperaciones',
 }
+EMISION_FUERA_DE_LINEA = 2
 MODALIDAD = 2          # computarizada en línea
 EMISION_ONLINE = 1
 SECTOR_COMPRA_VENTA = 1
@@ -39,7 +43,11 @@ LEYENDA_PRACTICA = 'Ley N° 453: Tienes derecho a recibir información sobre las
 
 
 class SiatError(Exception):
-    """Error del SIN o de la conexión (el mensaje es para mostrar)."""
+    """Error del SIN o de la conexión (el mensaje es para mostrar). conexion=True: no se llegó al SIN (contingencia)."""
+
+    def __init__(self, mensaje, conexion=False, motivo=1):
+        super().__init__(mensaje)
+        self.conexion, self.motivo = conexion, motivo
 
 
 # --- SOAP -------------------------------------------------------------------------------------
@@ -82,6 +90,8 @@ def llamar(datos, servicio, operacion, solicitud=None, campos=None):
     try:
         crudo = _post(url, sobre, cabeceras)
     except urllib.error.HTTPError as e:
+        if e.code >= 500:  # el servicio del SIN no está disponible
+            raise SiatError(f'El servicio del SIN no responde ({e.code}).', conexion=True, motivo=2) from e
         cuerpo = e.read()[:2000]
         try:
             raiz = ET.fromstring(cuerpo)
@@ -89,7 +99,7 @@ def llamar(datos, servicio, operacion, solicitud=None, campos=None):
         except ET.ParseError:
             raise SiatError(f'El SIN respondió {e.code} (¿token vencido o inválido?).') from e
     except (urllib.error.URLError, OSError) as e:
-        raise SiatError(f'Sin conexión con el SIN: {getattr(e, "reason", e)}') from e
+        raise SiatError(f'Sin conexión con el SIN: {getattr(e, "reason", e)}', conexion=True) from e
     try:
         raiz = ET.fromstring(crudo)
     except ET.ParseError as e:
@@ -251,12 +261,12 @@ def generar_xml(datos, factura, lineas, usuario):
     ]
     det = ''.join(
         '<detalle>' + ''.join(_x(k, v) for k, v in [
-            ('actividadEconomica', datos.actividad_economica), ('codigoProductoSin', datos.codigo_producto_sin),
+            ('actividadEconomica', datos.actividad_economica), ('codigoProductoSin', producto_sin or datos.codigo_producto_sin),
             ('codigoProducto', codigo), ('descripcion', descripcion[:500]), ('cantidad', f'{cantidad:.2f}'),
             ('unidadMedida', datos.unidad_medida), ('precioUnitario', f'{precio:.2f}'), ('montoDescuento', '0.00'),
             ('subTotal', f'{cantidad * precio:.2f}'), ('numeroSerie', None), ('numeroImei', None),
         ]) + '</detalle>'
-        for codigo, descripcion, cantidad, precio in lineas
+        for codigo, descripcion, cantidad, precio, producto_sin in lineas
     )
     return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<facturaComputarizadaCompraVenta xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
@@ -270,11 +280,13 @@ def url_qr(datos, factura, tamano=1):
 
 # --- Emisión ------------------------------------------------------------------------------------
 
-def lineas_de(pago):
-    lineas = [(str(i.plato_id), i.plato.nombre + (' (para llevar)' if i.para_llevar else ''), Decimal(i.cantidad), i.precio_unitario)
+def lineas_de(pago, producto_general=''):
+    """(código, descripción, cantidad, precio, código de producto SIN) de cada línea del cobro."""
+    lineas = [(str(i.plato_id), i.plato.nombre + (' (para llevar)' if i.para_llevar else ''), Decimal(i.cantidad), i.precio_unitario,
+               i.plato.codigo_producto_sin or producto_general)
               for i in pago.items.select_related('plato')]
     if pago.costo_envio:
-        lineas.append(('ENVIO', 'Costo de envío (delivery)', Decimal(1), pago.costo_envio))
+        lineas.append(('ENVIO', 'Costo de envío (delivery)', Decimal(1), pago.costo_envio, producto_general))
     return lineas
 
 
@@ -286,32 +298,59 @@ def leyenda_para(datos):
 
 def emitir(pago, cliente, usuario):
     """Crea y envía la factura del pago. cliente = {razon_social, tipo_documento, numero_documento, complemento}.
-    Devuelve la Factura (validada, práctica, pendiente si no hubo conexión o rechazada con los mensajes del SIN)."""
+    Sin conexión con el SIN se emite fuera de línea (contingencia) con el último CUFD y se envía después en paquete."""
     datos = DatosFacturacion.objects.get(sucursal=pago.pedido.sucursal_id)
-    cufd = None if datos.practica else cufd_vigente(datos)  # SiatError: no se pudo ni empezar (sin número usado)
+    cufd, fuera_de_linea, motivo = None, False, 1
+    if not datos.practica:
+        try:
+            cufd = cufd_vigente(datos)
+        except SiatError as e:
+            cufd = Cufd.objects.first() if e.conexion else None
+            if cufd is None:  # no se pudo ni empezar: no se gasta un número
+                raise SiatError(f'{e} Aún no hay un CUFD guardado para facturar sin conexión.' if e.conexion else str(e)) from e
+            fuera_de_linea, motivo = True, e.motivo
     with transaction.atomic():
         d = DatosFacturacion.objects.select_for_update().get(pk=datos.pk)
         d.ultimo_numero += 1
         d.save(update_fields=['ultimo_numero'])
-        fecha = timezone.localtime()
-        control = cufd.codigo_control if cufd else '0'
         factura = Factura(
-            pago=pago, numero=d.ultimo_numero, fecha_emision=fecha, cufd=cufd.codigo if cufd else 'PRACTICA',
-            cuf=generar_cuf(d.nit, fecha, d.codigo_sucursal, d.ultimo_numero, d.codigo_punto_venta, control),
+            pago=pago, numero=d.ultimo_numero, fecha_emision=timezone.localtime(), cufd=cufd.codigo if cufd else 'PRACTICA',
             razon_social=cliente['razon_social'] or 'S/N', tipo_documento=cliente['tipo_documento'],
             numero_documento=cliente['numero_documento'] or '0', complemento=cliente.get('complemento', ''),
             metodo_pago=METODO_SIN.get(pago.metodo, 1), monto=pago.monto, leyenda=leyenda_para(d),
             estado=Factura.Estado.PRACTICA if d.practica else Factura.Estado.PENDIENTE, ambiente=d.ambiente, emitida_por=usuario,
         )
-        factura.xml = generar_xml(d, factura, lineas_de(pago), (usuario.username if usuario else 'sistema'))
+        armar(factura, d, cufd.codigo_control if cufd else '0', fuera_de_linea)
         factura.save()
-    if not d.practica:
+    if fuera_de_linea:
+        a_contingencia(factura, d, motivo)
+    elif not d.practica:
         enviar(factura, d)
     return factura
 
 
+def armar(factura, datos, codigo_control, fuera_de_linea):
+    """CUF (con el tipo de emisión) y XML de la factura."""
+    factura.fuera_de_linea = fuera_de_linea
+    factura.cuf = generar_cuf(datos.nit, timezone.localtime(factura.fecha_emision), datos.codigo_sucursal, factura.numero,
+                              datos.codigo_punto_venta, codigo_control,
+                              emision=EMISION_FUERA_DE_LINEA if fuera_de_linea else EMISION_ONLINE)
+    usuario = factura.emitida_por.username if factura.emitida_por_id else 'sistema'
+    factura.xml = generar_xml(datos, factura, lineas_de(factura.pago, datos.codigo_producto_sin), usuario)
+
+
+def a_contingencia(factura, datos, motivo=1):
+    """La factura queda fuera de línea dentro del evento significativo abierto (se crea si no hay)."""
+    evento = EventoSignificativo.objects.filter(estado=EventoSignificativo.Estado.ABIERTO, cufd_evento=factura.cufd).first()
+    if evento is None:
+        evento = EventoSignificativo.objects.create(motivo=motivo, inicio=factura.fecha_emision, cufd_evento=factura.cufd)
+    factura.evento, factura.estado = evento, Factura.Estado.PENDIENTE
+    factura.mensajes = 'Emitida sin conexión con el SIN: se enviará en paquete al volver la conexión.'
+    factura.save(update_fields=['evento', 'estado', 'mensajes', 'fuera_de_linea', 'cuf', 'xml'])
+
+
 def enviar(factura, datos=None):
-    """Envía (o reenvía) una factura al SIN y guarda el resultado."""
+    """Envía una factura en línea al SIN. Si no hay conexión, pasa a contingencia (CUF fuera de línea)."""
     datos = datos or DatosFacturacion.objects.get(sucursal=factura.sucursal_id)
     comprimido = gzip.compress(factura.xml.encode('utf-8'))
     campos = {
@@ -324,7 +363,12 @@ def enviar(factura, datos=None):
     try:
         r = llamar(datos, 'compraventa', 'recepcionFactura', 'SolicitudServicioRecepcionFactura', campos)
     except SiatError as e:
-        factura.estado, factura.mensajes = Factura.Estado.PENDIENTE, str(e)
+        if e.conexion:
+            control = Cufd.objects.filter(codigo=factura.cufd).values_list('codigo_control', flat=True).first() or ''
+            armar(factura, datos, control, fuera_de_linea=True)
+            a_contingencia(factura, datos, e.motivo)
+            return factura
+        factura.estado, factura.mensajes = Factura.Estado.RECHAZADA, str(e)
     else:
         if texto(r, 'codigoEstado') == VALIDADA:
             factura.estado, factura.codigo_recepcion = Factura.Estado.VALIDADA, texto(r, 'codigoRecepcion')
@@ -333,6 +377,86 @@ def enviar(factura, datos=None):
         factura.mensajes = mensajes(r)[:2000]
     factura.save(update_fields=['estado', 'codigo_recepcion', 'mensajes'])
     return factura
+
+
+def _paquete(facturas):
+    """tar.gz con el XML de cada factura (en orden de número)."""
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode='w:gz') as tar:
+        for f in facturas:
+            contenido = f.xml.encode('utf-8')
+            info = tarfile.TarInfo(f'factura_{f.numero}.xml')
+            info.size = len(contenido)
+            tar.addfile(info, io.BytesIO(contenido))
+    return buf.getvalue()
+
+
+def enviar_contingencia(datos):
+    """Al volver la conexión: registra cada evento significativo, envía sus facturas en un paquete y lo valida.
+    Devuelve un resumen. SiatError si sigue sin conexión o el SIN rechaza un paso (se puede reintentar)."""
+    cufd = cufd_vigente(datos)
+    ahora = timezone.localtime()
+    hecho = []
+    for ev in EventoSignificativo.objects.exclude(estado=EventoSignificativo.Estado.CERRADO).order_by('inicio'):
+        facturas = list(ev.facturas.filter(estado=Factura.Estado.PENDIENTE).order_by('numero'))
+        if not facturas:
+            ev.estado = EventoSignificativo.Estado.CERRADO
+            ev.save(update_fields=['estado'])
+            continue
+        comunes = {'codigoAmbiente': datos.ambiente, 'codigoDocumentoSector': SECTOR_COMPRA_VENTA, 'codigoEmision': EMISION_FUERA_DE_LINEA,
+                   'codigoModalidad': MODALIDAD, 'codigoPuntoVenta': datos.codigo_punto_venta, 'codigoSistema': datos.codigo_sistema,
+                   'codigoSucursal': datos.codigo_sucursal, 'cufd': cufd.codigo, 'cuis': datos.cuis, 'nit': datos.nit,
+                   'tipoFacturaDocumento': TIPO_FACTURA}
+        if ev.estado == EventoSignificativo.Estado.ABIERTO:
+            ev.fin = ahora
+            r = llamar(datos, 'operaciones', 'registroEventoSignificativo', 'SolicitudEventoSignificativo', {
+                'codigoAmbiente': datos.ambiente, 'codigoMotivoEvento': ev.motivo, 'codigoPuntoVenta': datos.codigo_punto_venta,
+                'codigoSistema': datos.codigo_sistema, 'codigoSucursal': datos.codigo_sucursal, 'cufd': cufd.codigo,
+                'cufdEvento': ev.cufd_evento, 'cuis': datos.cuis, 'descripcion': ev.get_motivo_display(),
+                'fechaHoraFinEvento': ahora.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3],
+                'fechaHoraInicioEvento': timezone.localtime(ev.inicio).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3], 'nit': datos.nit})
+            if not (codigo := texto(r, 'codigoRecepcionEventoSignificativo')):
+                ev.mensajes = mensajes(r)[:2000]
+                ev.save(update_fields=['fin', 'mensajes'])
+                raise SiatError(f'El SIN no registró el evento significativo: {ev.mensajes}')
+            ev.codigo_evento, ev.estado = codigo, EventoSignificativo.Estado.REGISTRADO
+            ev.save(update_fields=['fin', 'codigo_evento', 'estado'])
+        if ev.estado == EventoSignificativo.Estado.REGISTRADO:
+            paquete = _paquete(facturas)
+            r = llamar(datos, 'compraventa', 'recepcionPaqueteFactura', 'SolicitudServicioRecepcionPaquete', {
+                **comunes, 'archivo': base64.b64encode(paquete).decode(), 'fechaEnvio': ahora.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3],
+                'hashArchivo': hashlib.sha256(paquete).hexdigest(), 'cantidadFacturas': len(facturas), 'codigoEvento': ev.codigo_evento})
+            if not (recepcion := texto(r, 'codigoRecepcion')):
+                ev.mensajes = mensajes(r)[:2000]
+                ev.save(update_fields=['mensajes'])
+                raise SiatError(f'El SIN no recibió el paquete: {ev.mensajes}')
+            ev.codigo_recepcion, ev.estado = recepcion, EventoSignificativo.Estado.ENVIADO
+            ev.save(update_fields=['codigo_recepcion', 'estado'])
+        r = llamar(datos, 'compraventa', 'validacionRecepcionPaqueteFactura', 'SolicitudServicioValidacionRecepcionPaquete',
+                   {**comunes, 'codigoRecepcion': ev.codigo_recepcion})
+        estado = texto(r, 'codigoEstado')
+        if estado == '901':  # aún en proceso
+            hecho.append(f'{len(facturas)} factura(s) enviadas; el SIN aún las está validando (vuelve a intentar en unos minutos).')
+            continue
+        # Observaciones por archivo (numeroArchivo = posición en el paquete).
+        observadas = {}
+        for m in r.iter():
+            if _local(m.tag) == 'mensajesList' and texto(m, 'numeroArchivo').isdigit():
+                observadas.setdefault(int(texto(m, 'numeroArchivo')), []).append(f'{texto(m, "codigo")} {texto(m, "descripcion")}')
+        if estado not in (VALIDADA, '904'):  # rechazado entero
+            ev.mensajes = mensajes(r)[:2000]
+            ev.save(update_fields=['mensajes'])
+            raise SiatError(f'El SIN rechazó el paquete: {ev.mensajes}')
+        for i, f in enumerate(facturas):
+            if i in observadas:
+                f.estado, f.mensajes = Factura.Estado.RECHAZADA, '; '.join(observadas[i])[:2000]
+            else:
+                f.estado, f.codigo_recepcion, f.mensajes = Factura.Estado.VALIDADA, ev.codigo_recepcion, ''
+            f.save(update_fields=['estado', 'codigo_recepcion', 'mensajes'])
+        ev.estado = EventoSignificativo.Estado.CERRADO
+        ev.save(update_fields=['estado'])
+        hecho.append(f'{len(facturas) - len(observadas)} validada(s)' + (f', {len(observadas)} observada(s)' if observadas else ''))
+    return ' · '.join(hecho) or 'No había facturas fuera de línea.'
 
 
 def anular(factura, motivo, descripcion=''):

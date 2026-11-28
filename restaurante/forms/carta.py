@@ -7,7 +7,7 @@ from .comun import Estilo
 class PlatoForm(Estilo, forms.ModelForm):
     class Meta:
         model = Plato
-        fields = ['nombre', 'categoria', 'precio', 'descripcion', 'imagen', 'disponible']
+        fields = ['nombre', 'categoria', 'precio', 'descripcion', 'imagen', 'disponible', 'codigo_producto_sin']
         labels = {'categoria': 'Categoría', 'descripcion': 'Descripción', 'imagen': 'Foto'}
         widgets = {'imagen': forms.FileInput(attrs={'accept': 'image/*'})}
 

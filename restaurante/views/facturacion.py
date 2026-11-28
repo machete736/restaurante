@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 from .. import siat
 from ..forms import FiltroFechasForm
 from ..forms.facturacion import AnularFacturaForm, ClienteFacturaForm, DatosFacturacionForm
-from ..models import Catalogo, DatosFacturacion, Factura, Pago
+from ..models import Catalogo, DatosFacturacion, EventoSignificativo, Factura, Pago
 from .comun import CAJA, es_admin, requiere, rol, solo_admin
 
 MOTIVOS_BASE = [('1', 'Factura mal emitida'), ('2', 'Nota de crédito-débito mal emitida'), ('3', 'Datos de emisión incorrectos'),
@@ -101,6 +101,7 @@ def lista(request):
     return render(request, 'restaurante/facturacion/lista.html', {
         'facturas': facturas, 'filtro': filtro, 'desde': desde, 'hasta': hasta, 'estado': estado, 'estados': Factura.Estado.choices,
         'total': sum((f.monto for f in vigentes), 0), 'n_pendientes': Factura.objects.filter(estado=Factura.Estado.PENDIENTE).count(),
+        'eventos': EventoSignificativo.objects.exclude(estado=EventoSignificativo.Estado.CERRADO).prefetch_related('facturas'),
     })
 
 
@@ -112,7 +113,7 @@ def ver(request, pk):
     qr = segno.make(siat.url_qr(datos, factura), error='m').svg_inline(scale=3, border=0) if datos else ''
     motivos = list(Catalogo.objects.filter(tipo=Catalogo.Tipo.MOTIVO).values_list('codigo', 'descripcion')) or MOTIVOS_BASE
     return render(request, 'restaurante/facturacion/factura.html', {
-        'factura': factura, 'datos': datos, 'qr': qr, 'items': [(c, d, q, p, q * p) for c, d, q, p in siat.lineas_de(factura.pago)],
+        'factura': factura, 'datos': datos, 'qr': qr, 'items': [(c, d, q, p, q * p) for c, d, q, p, _ in siat.lineas_de(factura.pago)],
         'literal': siat.literal(factura.monto), 'leyenda_ley': siat.LEYENDA_LEY, 'leyenda_linea': siat.LEYENDA_LINEA,
         'imprimir': 'imprimir' in request.GET, 'volver': 'venta' if request.GET.get('volver') == 'venta' else 'caja',
         'anular_form': AnularFacturaForm(motivos=motivos) if es_admin(request.user) else None,
@@ -154,11 +155,14 @@ def anular(request, pk):
 @rol(CAJA)
 @requiere('facturacion')
 @require_POST
-def reenviar(request, pk):
-    factura = get_object_or_404(Factura, pk=pk, estado=Factura.Estado.PENDIENTE)
-    siat.enviar(factura)
-    if factura.estado == Factura.Estado.VALIDADA:
-        messages.success(request, f'Factura {factura.numero} validada por el SIN.')
-    else:
-        messages.error(request, f'Factura {factura.numero}: {factura.get_estado_display()}. {factura.mensajes}')
-    return redirect('facturas') if request.POST.get('volver') == 'lista' else redirect('factura', pk)
+def enviar_contingencia(request):
+    """Envía al SIN las facturas emitidas sin conexión (evento significativo + paquete + validación)."""
+    datos = datos_de(request.sucursal)
+    if datos is None or datos.practica:
+        return redirect('facturas')
+    try:
+        messages.success(request, siat.enviar_contingencia(datos))
+    except siat.SiatError as e:
+        messages.error(request, f'{e} Las facturas siguen guardadas; vuelve a intentar.')
+    volver = request.POST.get('volver', '')
+    return redirect('factura', int(volver)) if volver.isdigit() else redirect('facturas')

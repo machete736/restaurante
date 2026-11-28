@@ -113,11 +113,44 @@ class Catalogo(models.Model):
         return f'{self.codigo} - {self.descripcion}'
 
 
+class EventoSignificativo(models.Model):
+    """Contingencia: periodo sin conexión con el SIN. Sus facturas se emiten fuera de línea y se envían juntas en un paquete."""
+
+    class Estado(models.TextChoices):
+        ABIERTO = 'abierto', 'Sin conexión (acumulando facturas)'
+        REGISTRADO = 'registrado', 'Evento registrado en el SIN'
+        ENVIADO = 'enviado', 'Paquete enviado, esperando validación'
+        CERRADO = 'cerrado', 'Validado'
+
+    class Motivo(models.IntegerChoices):
+        INTERNET = 1, 'Corte del servicio de internet'
+        SIN = 2, 'Inaccesibilidad al servicio web del SIN'
+
+    sucursal = models.ForeignKey('Sucursal', on_delete=models.CASCADE, default=sucursal_actual_id, editable=False, related_name='+')
+    motivo = models.PositiveSmallIntegerField(choices=Motivo.choices, default=Motivo.INTERNET)
+    inicio = models.DateTimeField()
+    fin = models.DateTimeField(null=True, blank=True)
+    cufd_evento = models.CharField(max_length=100)
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.ABIERTO)
+    codigo_evento = models.CharField(max_length=50, blank=True)
+    codigo_recepcion = models.CharField('Recepción del paquete', max_length=100, blank=True)
+    mensajes = models.TextField(blank=True)
+
+    objects = PorSucursal()
+
+    class Meta:
+        app_label = 'restaurante'
+        ordering = ['-inicio']
+
+    def __str__(self):
+        return f'Evento {self.get_motivo_display()} desde {self.inicio:%d/%m %H:%M}'
+
+
 class Factura(models.Model):
     class Estado(models.TextChoices):
         PRACTICA = 'practica', 'Práctica (sin validez fiscal)'
         VALIDADA = 'validada', 'Validada por el SIN'
-        PENDIENTE = 'pendiente', 'Pendiente de envío'
+        PENDIENTE = 'pendiente', 'Fuera de línea (por enviar)'
         RECHAZADA = 'rechazada', 'Rechazada por el SIN'
         ANULADA = 'anulada', 'Anulada'
 
@@ -142,6 +175,8 @@ class Factura(models.Model):
     monto = models.DecimalField(max_digits=10, decimal_places=2)
     leyenda = models.CharField(max_length=500, blank=True)
     estado = models.CharField(max_length=10, choices=Estado.choices)
+    fuera_de_linea = models.BooleanField(default=False, help_text='Emitida en contingencia (tipo de emisión 2).')
+    evento = models.ForeignKey(EventoSignificativo, on_delete=models.SET_NULL, null=True, blank=True, related_name='facturas')
     ambiente = models.PositiveSmallIntegerField(default=PILOTO)
     codigo_recepcion = models.CharField(max_length=100, blank=True)
     mensajes = models.TextField(blank=True, help_text='Respuesta / errores del SIN.')

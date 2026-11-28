@@ -23,8 +23,9 @@ def respuesta(cuerpo):
 class SinSimulado:
     """Responde como el SIN según la operación pedida y guarda lo enviado."""
 
-    def __init__(self, estado_recepcion='908', caido=False):
+    def __init__(self, estado_recepcion='908', caido=False, estado_paquete='908', observaciones=''):
         self.estado_recepcion, self.caido, self.llamadas = estado_recepcion, caido, []
+        self.estado_paquete, self.observaciones = estado_paquete, observaciones
 
     def __call__(self, url, cuerpo, cabeceras, timeout=25):
         op = re.search(r'<siat:(\w+)', cuerpo).group(1)
@@ -45,6 +46,12 @@ class SinSimulado:
                              '<transaccion>false</transaccion></RespuestaServicioFacturacion>')
         if op == 'anulacionFactura':
             return respuesta('<RespuestaServicioFacturacion><codigoEstado>905</codigoEstado><transaccion>true</transaccion></RespuestaServicioFacturacion>')
+        if op == 'registroEventoSignificativo':
+            return respuesta('<RespuestaListaEventos><codigoRecepcionEventoSignificativo>EV-55</codigoRecepcionEventoSignificativo><transaccion>true</transaccion></RespuestaListaEventos>')
+        if op == 'recepcionPaqueteFactura':
+            return respuesta('<RespuestaServicioFacturacion><codigoEstado>901</codigoEstado><codigoRecepcion>PAQ-9</codigoRecepcion><transaccion>true</transaccion></RespuestaServicioFacturacion>')
+        if op == 'validacionRecepcionPaqueteFactura':
+            return respuesta(f'<RespuestaServicioFacturacion><codigoEstado>{self.estado_paquete}</codigoEstado>{self.observaciones}<transaccion>true</transaccion></RespuestaServicioFacturacion>')
         if op == 'verificarComunicacion':
             return respuesta('<RespuestaComunicacion><transaccion>true</transaccion></RespuestaComunicacion>')
         if op.startswith('sincronizar'):
@@ -94,6 +101,14 @@ class FacturacionBase(Base):
 
 
 class PracticaTests(FacturacionBase):
+    def test_codigo_sin_por_plato(self):
+        self.lomo.codigo_producto_sin = '99100'
+        self.lomo.save()
+        self.cobrar()
+        xml = Factura.objects.get().xml
+        self.assertIn('<codigoProductoSin>99100</codigoProductoSin>', xml)
+        self.assertNotIn('<codigoProductoSin>63311</codigoProductoSin>', xml)
+
     def test_cobrar_con_factura_de_practica(self):
         pedido, r = self.cobrar()
         f = Factura.objects.get()
@@ -197,18 +212,92 @@ class EnLineaTests(FacturacionBase):
         self.assertIn('NIT INEXISTENTE', f.mensajes)
         self.assertTrue(pedido.pagos.exists())  # el cobro vale igual
 
-    def test_sin_conexion_queda_pendiente_y_se_reenvia(self):
+    def ops(self, sin):
+        return [op for op, *_ in sin.llamadas]
+
+    def test_sin_conexion_factura_fuera_de_linea_y_se_envia_en_paquete(self):
+        import io
+        import tarfile
+        from ..models import EventoSignificativo
         sin = SinSimulado()
         self.en_linea(sin)
-        self.cobrar()  # obtiene CUFD
+        self.cobrar()  # en línea: obtiene el CUFD
+        sin.caido = True
+        pedido, r = self.cobrar()
+        f = Factura.objects.get(numero=2)
+        self.assertEqual((f.estado, f.fuera_de_linea), ('pendiente', True))
+        self.assertEqual(str(int(f.cuf[:-len('A19E23EF34124CD')], 16)).zfill(54)[35], '2')  # tipo de emisión 2 en el CUF
+        self.assertIn(f'<cuf>{f.cuf}</cuf>', f.xml)
+        ev = EventoSignificativo.objects.get()
+        self.assertEqual((ev.estado, ev.cufd_evento, list(ev.facturas.all())), ('abierto', 'BQUFDCUFD123', [f]))
+        self.cobrar()  # otra más en el mismo evento
+        self.assertEqual(ev.facturas.count(), 2)
+        self.assertContains(self.client.get(reverse('facturas')), 'emitidas sin conexión')
+        sin.caido = False
+        self.client.post(reverse('contingencia_enviar'))
+        self.assertEqual(self.ops(sin)[-3:], ['registroEventoSignificativo', 'recepcionPaqueteFactura', 'validacionRecepcionPaqueteFactura'])
+        paquete = sin.llamadas[-2][2]
+        self.assertIn('<codigoEvento>EV-55</codigoEvento>', paquete)
+        self.assertIn('<cantidadFacturas>2</cantidadFacturas>', paquete)
+        archivo = base64.b64decode(re.search(r'<archivo>(.+?)</archivo>', paquete).group(1))
+        self.assertEqual(re.search(r'<hashArchivo>(\w+)</hashArchivo>', paquete).group(1), hashlib.sha256(archivo).hexdigest())
+        with tarfile.open(fileobj=io.BytesIO(archivo), mode='r:gz') as tar:
+            self.assertEqual(tar.getnames(), ['factura_2.xml', 'factura_3.xml'])
+        self.assertEqual(list(Factura.objects.order_by('numero').values_list('estado', flat=True)), ['validada'] * 3)
+        ev.refresh_from_db()
+        self.assertEqual((ev.estado, ev.codigo_evento, ev.codigo_recepcion), ('cerrado', 'EV-55', 'PAQ-9'))
+
+    def test_sin_cufd_vigente_usa_el_ultimo_y_emite_fuera_de_linea(self):
+        from django.utils import timezone
+        from ..models import Cufd
+        sin = SinSimulado(caido=True)
+        self.en_linea(sin)
+        self.datos.cuis = 'C2'
+        self.datos.save()
+        Cufd.objects.create(codigo='VIEJO', codigo_control='ABC', vence=timezone.now() - timezone.timedelta(hours=1))
+        self.cobrar()
+        f = Factura.objects.get()
+        self.assertEqual((f.estado, f.cufd, f.fuera_de_linea), ('pendiente', 'VIEJO', True))
+        self.assertTrue(f.cuf.endswith('ABC'))
+
+    def test_paquete_con_una_observada(self):
+        sin = SinSimulado(estado_paquete='904', observaciones='<mensajesList><codigo>1001</codigo><descripcion>NIT INVALIDO</descripcion><numeroArchivo>0</numeroArchivo></mensajesList>')
+        self.en_linea(sin)
+        self.cobrar()
         sin.caido = True
         self.cobrar()
-        f = Factura.objects.get(numero=2)
-        self.assertEqual(f.estado, 'pendiente')
+        self.cobrar()
         sin.caido = False
-        self.client.post(reverse('factura_reenviar', args=[f.pk]))
-        f.refresh_from_db()
-        self.assertEqual(f.estado, 'validada')
+        self.client.post(reverse('contingencia_enviar'))
+        self.assertEqual(list(Factura.objects.order_by('numero').values_list('estado', flat=True)), ['validada', 'rechazada', 'validada'])
+        self.assertIn('NIT INVALIDO', Factura.objects.get(numero=2).mensajes)
+
+    def test_paquete_aun_en_validacion_se_reintenta(self):
+        sin = SinSimulado(estado_paquete='901')
+        self.en_linea(sin)
+        self.cobrar()
+        sin.caido = True
+        self.cobrar()
+        sin.caido = False
+        r = self.client.post(reverse('contingencia_enviar'), follow=True)
+        self.assertContains(r, 'aún las está validando')
+        self.assertEqual(Factura.objects.get(numero=2).estado, 'pendiente')
+        sin.estado_paquete = '908'
+        self.client.post(reverse('contingencia_enviar'))
+        self.assertEqual(Factura.objects.get(numero=2).estado, 'validada')
+        self.assertEqual(self.ops(sin).count('registroEventoSignificativo'), 1)  # no se registra dos veces
+
+    def test_sigue_sin_conexion_al_enviar(self):
+        sin = SinSimulado()
+        self.en_linea(sin)
+        self.cobrar()
+        sin.caido = True
+        self.cobrar()
+        from ..models import Cufd
+        Cufd.objects.update(vence='2000-01-01T00:00Z')  # obliga a pedir CUFD nuevo
+        r = self.client.post(reverse('contingencia_enviar'), follow=True)
+        self.assertContains(r, 'vuelve a intentar')
+        self.assertEqual(Factura.objects.get(numero=2).estado, 'pendiente')
 
     def test_si_no_hay_cufd_cobra_sin_factura(self):
         self.en_linea(SinSimulado(caido=True))

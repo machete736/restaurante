@@ -115,8 +115,14 @@
     del SIN (módulo 11 + base 16 + código de control). Si el SIN no responde la factura queda "pendiente" y se reenvía;
     si la rechaza se ven sus mensajes; si no hay CUFD se cobra igual sin gastar número. Anulación (solo administrador)
     con motivos del SIN. Catálogos (actividades, productos, leyendas, etc.) se sincronizan desde el SIN.
-    Pendiente: contingencia por paquetes (eventos significativos), firma digital (modalidad electrónica), código de
-    producto SIN por plato, validar contra el WSDL/XSD del piloto con un token real.
+    **Contingencia**: si el SIN no responde (sin internet o servicio caído) la factura se emite **fuera de línea**
+    (tipo de emisión 2 en el CUF) con el último CUFD y queda en un **evento significativo**; al volver la conexión,
+    "Enviar al SIN" registra el evento, manda las facturas en un paquete tar.gz y lo valida (las observadas quedan
+    rechazadas con su motivo; si el SIN aún valida, se reintenta sin registrar otra vez el evento).
+    **Código de producto SIN por plato** (vacío = el general de la sucursal).
+    Pendiente: firma digital (modalidad electrónica) y validar contra el WSDL/XSD del piloto con un token real.
+47. **Los clientes no ven los planes** (nombres ni precios): ven "función no habilitada / comunícate con el proveedor".
+48. **Menú lateral en grupos desplegables**; se abre el grupo de la página actual y los abiertos se recuerdan.
 46. QR de la factura con `segno` (sin internet).
 6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
 7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).

@@ -6,7 +6,15 @@
   <div class="me-auto"><h1>Facturas</h1><p>Del {{ desde|date:"j/m/Y" }} al {{ hasta|date:"j/m/Y" }} · total vigente <strong>{{ conf.moneda }} {{ total|floatformat:2 }}</strong></p></div>
   {% if 'Administrador' in roles %}<a href="{% url 'facturacion_configurar' %}" class="btn btn-light border"><i class="bi bi-gear"></i> Datos SIN</a>{% endif %}
 </div>
-{% if n_pendientes %}<div class="alert alert-warning"><i class="bi bi-cloud-slash"></i> Hay {{ n_pendientes }} factura{{ n_pendientes|pluralize }} sin enviar al SIN. Reenvíalas cuando vuelva la conexión.</div>{% endif %}
+{% if n_pendientes %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+  <i class="bi bi-cloud-slash fs-4"></i>
+  <div class="me-auto"><strong>{{ n_pendientes }} factura{{ n_pendientes|pluralize }} emitida{{ n_pendientes|pluralize }} sin conexión.</strong>
+    Cuando vuelva internet envíalas al SIN (hay plazo: no lo dejes para después).
+    {% for ev in eventos %}<div class="small">{{ ev.get_motivo_display }} desde {{ ev.inicio|date:"d/m H:i" }} · {{ ev.get_estado_display }}{% if ev.mensajes %} · {{ ev.mensajes|truncatechars:120 }}{% endif %}</div>{% endfor %}</div>
+  <form method="post" action="{% url 'contingencia_enviar' %}">{% csrf_token %}<button class="btn btn-warning"><i class="bi bi-cloud-upload"></i> Enviar al SIN</button></form>
+</div>
+{% endif %}
 {% include '_filtro_fechas.html' %}
 <div class="d-flex flex-wrap gap-1 mb-3">
   <a href="?{{ request.GET.urlencode }}&estado=" class="btn btn-sm {% if not estado %}btn-dark{% else %}btn-light border{% endif %}">Todas</a>
@@ -25,7 +33,6 @@
       <td class="text-end precio">{{ conf.moneda }} {{ f.monto|floatformat:2 }}</td>
       <td><span class="badge {% if f.estado == 'validada' %}text-bg-success{% elif f.estado == 'practica' %}text-bg-info{% elif f.estado == 'anulada' %}text-bg-secondary{% elif f.estado == 'pendiente' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ f.get_estado_display }}</span></td>
       <td class="text-end text-nowrap">
-        {% if f.estado == 'pendiente' %}<form method="post" action="{% url 'factura_reenviar' f.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="volver" value="lista"><button class="btn btn-warning btn-sm" title="Reenviar al SIN"><i class="bi bi-arrow-repeat"></i></button></form>{% endif %}
         <a href="{% url 'factura' f.pk %}" class="btn btn-light btn-sm" aria-label="Ver factura {{ f.numero }}"><i class="bi bi-eye"></i></a>
       </td>
     </tr>

@@ -28,7 +28,7 @@
   <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
   <a href="{% url 'recibo' factura.pago.pk %}" class="btn btn-light">Recibo</a>
   {% if factura.estado == 'pendiente' %}
-  <form method="post" action="{% url 'factura_reenviar' factura.pk %}">{% csrf_token %}<button class="btn btn-warning"><i class="bi bi-arrow-repeat"></i> Reenviar al SIN</button></form>
+  <form method="post" action="{% url 'contingencia_enviar' %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ factura.pk }}"><button class="btn btn-warning"><i class="bi bi-cloud-upload"></i> Enviar al SIN</button></form>
   {% endif %}
 </div>
 <div class="d-print-none mx-auto mb-3" style="max-width: 26rem">
@@ -57,6 +57,7 @@
     <div class="fw-bold">CÓD. AUTORIZACIÓN</div><div style="word-break: break-all">{{ factura.cuf }}</div>
   </div>
   {% if factura.estado == 'practica' %}<div class="sello-practica">PRÁCTICA · SIN VALIDEZ FISCAL</div>{% endif %}
+  {% if factura.fuera_de_linea %}<div class="text-center small">Emitida fuera de línea</div>{% endif %}
   <hr>
   <div><strong>NOMBRE/RAZÓN SOCIAL:</strong> {{ factura.razon_social }}</div>
   <div><strong>{{ factura.get_tipo_documento_display }}:</strong> {{ factura.numero_documento }}{% if factura.complemento %}-{{ factura.complemento }}{% endif %}</div>
