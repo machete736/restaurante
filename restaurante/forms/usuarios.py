@@ -32,6 +32,13 @@ class UsuarioForm(Estilo, forms.ModelForm):
             grupos = set(u.groups.values_list('name', flat=True))
             self.initial['rol'] = 'Administrador' if 'Administrador' in grupos else (next(iter(grupos), 'Mesero'))
 
+    def clean_username(self):
+        # Único sin importar mayúsculas: "Juan" y "juan" serían la misma persona para quien inicia sesión.
+        nombre = self.cleaned_data['username']
+        if User.objects.filter(username__iexact=nombre).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError('Ese usuario ya existe en el sistema; prueba agregando el nombre del local (ej. juan.donpepe).')
+        return nombre
+
     def clean(self):
         datos = super().clean()
         if self.instance.pk == self.editor.pk and (datos.get('rol') != 'Administrador' or not datos.get('is_active')):

@@ -170,7 +170,10 @@ class IngresoTests(Base):
 
 class PlanesTests(Base):
     def test_admin_sin_permiso_no_crea_usuarios(self):
-        self.sucursal.plan = Plan.objects.get(nombre='Estándar')
+        estandar = Plan.objects.get(nombre='Estándar')
+        estandar.admin_crea_usuarios = False  # el dueño del SaaS se lo quitó al plan
+        estandar.save()
+        self.sucursal.plan = estandar
         self.sucursal.save()
         self.admin()
         self.assertEqual(self.client.get(reverse('usuario_nuevo')).status_code, 403)
@@ -250,3 +253,83 @@ class PlataformaTests(Base):
         self.assertEqual((r.status_code, r.context['sucursal']), (200, self.sucursal))
         self.client.get(reverse('salir_de_sucursal'))
         self.assertRedirects(self.client.get(reverse('mesas')), reverse('plataforma'))
+
+
+class UsuariosDelAdminTests(Base):
+    """El administrador de una sucursal Estándar crea y elimina su personal, hasta 5 activos."""
+
+    def setUp(self):
+        super().setUp()
+        self.sucursal.plan = Plan.objects.get(nombre='Estándar')
+        self.sucursal.save()
+        self.jefe = self.admin()
+        self.datos = {'first_name': 'Ana', 'last_name': 'Paz', 'is_active': 'on', 'rol': 'Mesero', 'password': 'ClaveSegura.2026'}
+
+    def crear(self, nombre):
+        return self.client.post(reverse('usuario_nuevo'), {**self.datos, 'username': nombre})
+
+    def test_crea_hasta_cinco_contando_al_admin(self):
+        for n in range(4):  # el admin ya es 1 de los 5
+            self.crear(f'mozo{n}')
+        r = self.crear('sexto')
+        self.assertContains(r, 'como máximo 5 usuario')
+        self.assertEqual(self.sucursal.usuarios().filter(is_active=True).count(), 5)
+
+    def test_eliminar_sin_historial_borra(self):
+        self.crear('nuevo')
+        u = User.objects.get(username='nuevo')
+        self.client.post(reverse('usuario_eliminar', args=[u.pk]))
+        self.assertFalse(User.objects.filter(pk=u.pk).exists())
+
+    def test_eliminar_con_historial_desactiva(self):
+        self.crear('mozo')
+        u = User.objects.get(username='mozo')
+        Pedido.objects.create(mesa=self.mesa, mesero=u)
+        self.client.post(reverse('usuario_eliminar', args=[u.pk]))
+        u.refresh_from_db()
+        self.assertFalse(u.is_active)
+
+    def test_si_trabaja_en_dos_sucursales_solo_se_quita_de_esta(self):
+        norte = Sucursal.objects.create(empresa=self.empresa, nombre='Norte', plan=self.sucursal.plan)
+        self.crear('mozo')
+        u = User.objects.get(username='mozo')
+        u.perfil.sucursales.add(norte)
+        self.client.post(reverse('usuario_eliminar', args=[u.pk]))
+        self.assertEqual(list(u.perfil.sucursales.all()), [norte])
+
+    def test_no_se_elimina_a_si_mismo_ni_a_otro_de_otra_empresa(self):
+        self.client.post(reverse('usuario_eliminar', args=[self.jefe.pk]))
+        self.assertTrue(User.objects.filter(pk=self.jefe.pk, is_active=True).exists())
+        otra = Sucursal.objects.create(empresa=Empresa.objects.create(nombre='O', slug='o'), nombre='X', plan=self.sucursal.plan)
+        ajeno = self.miembro(User.objects.create_user('ajeno'), otra)
+        self.assertEqual(self.client.post(reverse('usuario_eliminar', args=[ajeno.pk])).status_code, 404)
+
+    def test_usuario_repetido_sin_importar_mayusculas(self):
+        self.crear('Juan')
+        r = self.crear('juan')
+        self.assertContains(r, 'Ese usuario ya existe')
+
+
+class MismoUsuarioEnOtraEmpresaTests(Base):
+    """Cada usuario pertenece a una sola empresa: no se puede repetir, y su login solo abre su empresa."""
+
+    def test_no_se_puede_crear_otra_empresa_con_un_usuario_existente(self):
+        self.miembro(User.objects.create_user('pepe', password='ClaveSegura.2026'))
+        self.client.force_login(User.objects.create_superuser('saas', password='x'))
+        r = self.client.post(reverse('empresa_nueva'), {
+            'nombre': 'Otra', 'slug': '', 'sucursal': 'Centro', 'plan': Plan.objects.first().pk,
+            'usuario': 'PEPE', 'nombre_dueno': 'Pepe', 'clave': 'ClaveSegura.2026'})
+        self.assertIn('usuario', r.context['form'].errors)
+        self.assertFalse(Empresa.objects.filter(nombre='Otra').exists())
+
+    def test_misma_clave_en_dos_empresas_cada_uno_entra_a_la_suya(self):
+        otra = Empresa.objects.create(nombre='Otra', slug='otra')
+        s2 = Sucursal.objects.create(empresa=otra, nombre='Centro', plan=Plan.objects.first())
+        a = self.miembro(User.objects.create_user('ana.resto', password='MismaClave.2026'))
+        b = self.miembro(User.objects.create_user('ana.otra', password='MismaClave.2026'), s2)
+        self.client.post(reverse('ingreso_empresa', args=['otra']), {'username': 'ana.resto', 'password': 'MismaClave.2026'})
+        self.assertNotIn('_auth_user_id', self.client.session)  # la de Resto no entra por /otra/
+        self.client.post(reverse('ingreso_empresa', args=['otra']), {'username': 'ana.otra', 'password': 'MismaClave.2026'})
+        self.assertEqual(int(self.client.session['_auth_user_id']), b.pk)
+        self.assertEqual(self.client.get(reverse('inicio'), follow=True).context['sucursal'], s2)
+        self.assertNotEqual(a.pk, b.pk)

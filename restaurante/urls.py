@@ -87,6 +87,7 @@ urlpatterns = [
     path('gestion/usuarios/', usuarios.lista, name='usuarios'),
     path('gestion/usuarios/nuevo/', usuarios.formulario, name='usuario_nuevo'),
     path('gestion/usuarios/<int:pk>/', usuarios.formulario, name='usuario_editar'),
+    path('gestion/usuarios/<int:pk>/eliminar/', usuarios.eliminar, name='usuario_eliminar'),
     path('gestion/mesas/', mesas.gestion, name='mesas_gestion'),
     path('gestion/mesas/nueva/', mesas.formulario, name='mesa_nueva'),
     path('gestion/mesas/<int:pk>/', mesas.formulario, name='mesa_editar'),
