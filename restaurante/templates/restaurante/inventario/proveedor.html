@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% load restaurante %}
+{% block titulo %}{{ prov.nombre }}{% endblock %}
+{% block titulo_barra %}Inventario · Proveedores{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <a href="{% url 'proveedores' %}" class="btn btn-light btn-sm align-self-center" aria-label="Volver a proveedores"><i class="bi bi-arrow-left"></i></a>
+  <div class="me-auto"><h1>{{ prov.nombre }}</h1><p>{{ prov.get_rubro_display }}{% if prov.contacto %} · {{ prov.contacto }}{% endif %}{% if prov.nit %} · NIT {{ prov.nit }}{% endif %}{% if prov.notas %} · {{ prov.notas }}{% endif %}</p></div>
+  {% if prov.telefono %}<a class="btn btn-success" target="_blank" rel="noopener" href="{{ prov.telefono|whatsapp:conf.codigo_pais }}"><i class="bi bi-whatsapp"></i> {{ prov.telefono }}</a>{% endif %}
+  <a href="{% url 'inventario_compra' %}?proveedor={{ prov.pk }}" class="btn btn-primary"><i class="bi bi-cart-plus"></i> Registrar compra</a>
+  {% if 'Administrador' in roles %}<a href="{% url 'proveedor_editar' prov.pk %}" class="btn btn-outline-dark"><i class="bi bi-pencil"></i> Editar</a>{% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3"><div class="small text-secondary">Comprado en los últimos 30 días</div><div class="fs-4 fw-bold">{{ conf.moneda }} {{ gasto_mes|floatformat:2 }}</div></div>
+    <div class="card">
+      <div class="p-3 border-bottom fw-bold">Lo que le compras</div>
+      {% for i in insumos %}
+      <div class="d-flex justify-content-between small px-3 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+        <span>{{ i.nombre }} <span class="text-secondary">· {{ conf.moneda }} {{ i.costo|floatformat:2 }}/{{ i.unidad }}</span></span>
+        <span class="fw-semibold {% if i.ex.estado == 'agotado' %}text-danger{% elif i.ex.estado == 'bajo' %}text-warning{% endif %}">{{ i.ex.cantidad|floatformat:"-3" }} {{ i.unidad }}</span>
+      </div>
+      {% empty %}<div class="p-3 small text-secondary">Ningún insumo lo tiene como proveedor habitual (se elige al editar el insumo).</div>{% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="p-3 border-bottom fw-bold">Historial de compras</div>
+      <div class="table-responsive">
+        <table class="table align-middle small mb-0">
+          <thead><tr><th>Fecha</th><th>Insumo</th><th class="text-end">Cantidad</th><th class="text-end">Precio unit.</th><th class="text-end">Total</th><th>Registró</th></tr></thead>
+          <tbody>
+            {% for m in compras %}
+            <tr>
+              <td class="text-nowrap">{{ m.creado|date:"d/m/Y H:i" }}</td>
+              <td>{{ m.insumo.nombre }}{% if m.nota %}<div class="text-secondary">{{ m.nota }}</div>{% endif %}</td>
+              <td class="text-end">{{ m.cantidad|floatformat:"-3" }} {{ m.insumo.unidad }}</td>
+              <td class="text-end">{% if m.costo_unitario is not None %}{{ m.costo_unitario|floatformat:2 }}{% else %}—{% endif %}</td>
+              <td class="text-end fw-semibold">{% if m.total is not None %}{{ m.total|floatformat:2 }}{% else %}—{% endif %}</td>
+              <td>{{ m.usuario.get_full_name|default:m.usuario.username|default:"—" }}</td>
+            </tr>
+            {% empty %}<tr><td colspan="6" class="text-center text-secondary py-3">Sin compras registradas con este proveedor.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

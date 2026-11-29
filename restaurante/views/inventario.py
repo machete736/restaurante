@@ -2,13 +2,19 @@
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
+from datetime import timedelta
+from urllib.parse import quote
+
 from django.contrib import messages
 from django.db import transaction
+from django.db.models import Sum
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from ..forms.inventario import InsumoForm, MovimientoForm, RecetaLineaForm
-from ..models import Egreso, Existencia, Insumo, Movimiento, Plato, RecetaLinea
+from ..forms.inventario import InsumoForm, MovimientoForm, ProveedorForm, RecetaLineaForm
+from ..models import Configuracion, Egreso, Existencia, Insumo, Movimiento, Plato, Proveedor, RecetaLinea
+from ..templatetags.restaurante import whatsapp
 from ..stock import StockInsuficiente, Tipo, ajustar, existencia, fmt, mover
 from .comun import CAJA, caja_abierta, requiere, rol, solo_admin
 
@@ -25,12 +31,24 @@ def numero(texto):
     return n if n.is_finite() else None
 
 
+def uso_semanal():
+    """{insumo_id: cuánto salió por ventas en los últimos 7 días} (en esta sucursal)."""
+    desde = timezone.now() - timedelta(days=7)
+    return {r['insumo']: -r['total'] for r in Movimiento.objects.filter(tipo=Tipo.VENTA, creado__gte=desde)
+            .values('insumo').annotate(total=Sum('cantidad'))}
+
+
 def con_stock(insumos=None):
-    """Insumos activos con su existencia (i.ex) y el % del medidor (lleno = el doble del mínimo)."""
+    """Insumos activos con su existencia (i.ex), el % del medidor (lleno = el doble del mínimo),
+    lo que se usa por semana (i.semana) y para cuántos días alcanza (i.dias)."""
     stock = {e.insumo_id: e for e in Existencia.objects.all()}
-    insumos = list(insumos if insumos is not None else Insumo.objects.filter(activo=True))
+    semana = uso_semanal()
+    insumos = list(insumos if insumos is not None else Insumo.objects.filter(activo=True).select_related('proveedor', 'plato_venta'))
     for i in insumos:
         i.ex = stock.get(i.pk) or Existencia(insumo=i)
+        i.semana = semana.get(i.pk, 0)
+        i.dias = int(i.ex.cantidad * 7 / i.semana) if i.semana else None
+        i.ganancia = i.plato_venta.precio - i.costo if i.tipo == Insumo.Tipo.REVENTA and i.plato_venta else None
         tope = i.ex.minimo * 2
         i.pct = 100 if not tope and i.ex.cantidad > 0 else (min(int(i.ex.cantidad / tope * 100), 100) if tope else 0)
         i.pct = max(i.pct, 4) if i.ex.cantidad > 0 else 0
@@ -88,7 +106,8 @@ def compra(request):
     insumos = {i.pk: i for i in Insumo.objects.filter(activo=True)}
     turno = caja_abierta()
     lineas, errores = [], []
-    proveedor = request.POST.get('proveedor', '').strip()[:100]
+    pid = request.POST.get('proveedor') or request.GET.get('proveedor', '')
+    proveedor = Proveedor.objects.filter(pk=pid).first() if pid.isdigit() else None
     comprobante = request.POST.get('comprobante', '').strip()[:40]
     egreso = request.POST.get('egreso') == 'on'
     metodo = request.POST.get('metodo', Egreso.Metodo.CAJA)
@@ -122,13 +141,14 @@ def compra(request):
                 elif total > disponible:
                     errores.append(f'En la caja solo hay {disponible:.2f} en efectivo y la compra suma {total:.2f}.')
         if not errores:
-            nota = ' · '.join(x for x in ('Compra', proveedor, comprobante and f'N° {comprobante}') if x)
+            nombre = proveedor.nombre if proveedor else ''
+            nota = ' · '.join(x for x in ('Compra', nombre, comprobante and f'N° {comprobante}') if x)
             with transaction.atomic():
                 for insumo, cantidad, costo in lineas:
-                    mover(insumo, cantidad, Tipo.COMPRA, usuario=request.user, costo_unitario=costo, nota=nota)
+                    mover(insumo, cantidad, Tipo.COMPRA, usuario=request.user, costo_unitario=costo, nota=nota, proveedor=proveedor)
                 if egreso:
                     Egreso.objects.create(
-                        categoria=Egreso.Categoria.INSUMOS, monto=total, metodo=metodo, proveedor=proveedor, comprobante=comprobante,
+                        categoria=Egreso.Categoria.INSUMOS, monto=total, metodo=metodo, proveedor=nombre[:100], comprobante=comprobante,
                         descripcion=('Compra: ' + ', '.join(i.nombre for i, _, _ in lineas))[:200],
                         turno=turno if metodo == Egreso.Metodo.CAJA else None, registrado_por=request.user)
             messages.success(request, f'Compra registrada: {len(lineas)} insumo(s)' + (f', {total:.2f} anotado en Egresos.' if egreso else '.'))
@@ -136,12 +156,13 @@ def compra(request):
     # Filas iniciales: lo que vuelve con error, o la lista de compras sugerida (?lista=1), o una vacía.
     filas = [(x[0].pk, fmt(x[1]), fmt(x[2]) if x[2] is not None else '') for x in lineas]
     if request.method == 'GET' and request.GET.get('lista'):
-        filas = [(i.pk, fmt(s), fmt(i.costo) if i.costo else '') for i, s in sugeridos()]
+        filas = [(i.pk, fmt(s), fmt(i.costo) if i.costo else '') for i, s in sugeridos()
+                 if not proveedor or i.proveedor_id == proveedor.pk]
     elif request.method == 'GET' and request.GET.get('insumo', '').isdigit():
         filas = [(int(request.GET['insumo']), '', '')]
     return render(request, 'restaurante/inventario/compra.html', {
         'insumos': insumos.values(), 'filas': filas or [('', '', '')], 'errores': errores, 'turno': turno,
-        'proveedor': proveedor, 'comprobante': comprobante, 'egreso': egreso if request.method == 'POST' else True, 'metodo': metodo,
+        'proveedor': proveedor, 'proveedores': Proveedor.objects.filter(activo=True), 'comprobante': comprobante, 'egreso': egreso if request.method == 'POST' else True, 'metodo': metodo,
         'metodos': Egreso.Metodo.choices,
     })
 
@@ -190,8 +211,20 @@ def sugeridos():
 @requiere('inventario')
 def lista_compras(request):
     filas = [(i, s, (s * i.costo).quantize(Decimal('0.01'))) for i, s in sugeridos()]
+    conf = Configuracion.actual()
+    grupos = {}
+    for f in filas:
+        grupos.setdefault(f[0].proveedor, []).append(f)
+    por_proveedor = []
+    for prov, fs in sorted(grupos.items(), key=lambda g: (g[0] is None, g[0].nombre if g[0] else '')):
+        wa = ''
+        if prov and prov.telefono:
+            texto = '\n'.join([f'Hola{" " + prov.contacto if prov.contacto else ""}, de {conf.nombre} quisiera pedir:']
+                              + [f'• {fmt(s)} {i.unidad} de {i.nombre}' for i, s, _ in fs] + ['Gracias.'])
+            wa = f'{whatsapp(prov.telefono, conf.codigo_pais)}?text={quote(texto)}'
+        por_proveedor.append((prov, fs, sum((f[2] for f in fs), Decimal(0)), wa))
     return render(request, 'restaurante/inventario/lista_compras.html', {
-        'filas': filas, 'total': sum((f[2] for f in filas), Decimal(0)),
+        'filas': filas, 'grupos': por_proveedor, 'total': sum((f[2] for f in filas), Decimal(0)),
         'sin_minimo': Existencia.objects.filter(insumo__activo=True, minimo=0).count() + (
             Insumo.objects.filter(activo=True).exclude(pk__in=Existencia.objects.values('insumo')).count()),
     })
@@ -202,13 +235,15 @@ def lista_compras(request):
 def insumo_form(request, pk=None):
     insumo = get_object_or_404(Insumo, pk=pk) if pk else None
     ex = Existencia.objects.filter(insumo=insumo).first() if insumo else None
-    form = InsumoForm(request.POST or None, instance=insumo, initial={'minimo': ex.minimo if ex else 0})
+    form = InsumoForm(request.POST or None, instance=insumo, initial={'minimo': ex.minimo if ex else 0, **({'tipo': request.GET['tipo']} if request.GET.get('tipo') else {})})
     if request.method == 'POST' and form.is_valid():
-        insumo = form.save()
-        ex = existencia(insumo)
-        ex.minimo = form.cleaned_data['minimo'] or 0
-        ex.save(update_fields=['minimo'])
-        messages.success(request, f'Insumo {insumo.nombre} guardado.')
+        with transaction.atomic():
+            insumo = form.save()
+            ex = existencia(insumo)
+            ex.minimo = form.cleaned_data['minimo'] or 0
+            ex.save(update_fields=['minimo'])
+            plato = form.guardar_venta(insumo)
+        messages.success(request, f'Insumo {insumo.nombre} guardado.' + (f' En la carta: {plato.nombre} a {plato.precio:.2f}.' if plato else ''))
         return redirect('inventario')
     return render(request, 'restaurante/inventario/insumo_form.html', {'form': form, 'obj': insumo})
 
@@ -236,10 +271,11 @@ def receta(request, plato_pk):
         if form.is_valid():
             form.save()
             return redirect('receta', plato.pk)
-    lineas = list(plato.receta.select_related('insumo'))
-    costo = sum((x.costo for x in lineas), 0)
+    lineas = list(plato.receta.select_related('insumo').order_by('solo_llevar', 'insumo__nombre'))
+    costo = sum((x.costo for x in lineas if not x.solo_llevar), 0)
     return render(request, 'restaurante/inventario/receta.html', {
         'plato': plato, 'lineas': lineas, 'form': form, 'costo': costo,
+        'costo_llevar': sum((x.costo for x in lineas if x.solo_llevar), 0),
         'margen': plato.precio - costo, 'margen_pct': round((plato.precio - costo) / plato.precio * 100) if plato.precio else 0,
         'sin_insumos': not Insumo.objects.exists(),
     })
@@ -254,3 +290,44 @@ def insumo_desactivar(request, pk):
     insumo.save(update_fields=['activo'])
     messages.info(request, f'{insumo.nombre} ya no aparece en el inventario (su historial se conserva).')
     return redirect('inventario')
+
+
+# --- Proveedores ----------------------------------------------------------
+
+@rol(CAJA)
+@requiere('inventario')
+def proveedores(request):
+    lista = list(Proveedor.objects.all())
+    ultimas = {}
+    for m in Movimiento.objects.filter(tipo=Tipo.COMPRA, proveedor__isnull=False).order_by('-creado').values('proveedor', 'creado'):
+        ultimas.setdefault(m['proveedor'], m['creado'])
+    for p in lista:
+        p.ultima = ultimas.get(p.pk)
+    return render(request, 'restaurante/inventario/proveedores.html', {'proveedores': lista, 'rubros': Proveedor.Rubro.choices})
+
+
+@solo_admin
+@requiere('inventario')
+def proveedor_form(request, pk=None):
+    obj = get_object_or_404(Proveedor, pk=pk) if pk else None
+    form = ProveedorForm(request.POST or None, instance=obj)
+    if request.method == 'POST' and form.is_valid():
+        p = form.save()
+        messages.success(request, f'Proveedor {p.nombre} guardado.')
+        return redirect('proveedor', p.pk)
+    return render(request, 'restaurante/inventario/proveedor_form.html', {'form': form, 'obj': obj})
+
+
+@rol(CAJA)
+@requiere('inventario')
+def proveedor(request, pk):
+    """Ficha del proveedor: qué se le compra, a qué precio y cuándo (historial de compras de esta sucursal)."""
+    prov = get_object_or_404(Proveedor, pk=pk)
+    compras = list(Movimiento.objects.filter(proveedor=prov, tipo=Tipo.COMPRA).select_related('insumo', 'usuario')[:200])
+    for m in compras:
+        m.total = (m.cantidad * m.costo_unitario).quantize(Decimal('0.01')) if m.costo_unitario is not None else None
+    desde = timezone.now() - timedelta(days=30)
+    return render(request, 'restaurante/inventario/proveedor.html', {
+        'prov': prov, 'compras': compras, 'insumos': con_stock(Insumo.objects.filter(proveedor=prov, activo=True)),
+        'gasto_mes': sum((m.total or 0 for m in compras if m.creado >= desde), Decimal(0)),
+    })

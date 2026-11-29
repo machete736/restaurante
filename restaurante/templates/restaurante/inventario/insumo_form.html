@@ -12,14 +12,25 @@
       {% csrf_token %}
       {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
       {% include '_campo.html' with campo=form.nombre %}
+      {% include '_campo.html' with campo=form.tipo %}
       <div class="row">
         <div class="col-6">{% include '_campo.html' with campo=form.unidad %}</div>
         <div class="col-6">{% include '_campo.html' with campo=form.costo prefijo=conf.moneda %}</div>
       </div>
+      {% include '_campo.html' with campo=form.proveedor %}
+      <div id="campos-venta" class="border rounded-3 p-3 mb-3" style="background: var(--marca-suave)">
+        <div class="fw-semibold mb-2"><i class="bi bi-cup-straw"></i> Se vende tal cual</div>
+        {% include '_campo.html' with campo=form.plato_existente %}
+        <div class="row">
+          <div class="col-6">{% include '_campo.html' with campo=form.precio_venta prefijo=conf.moneda %}</div>
+          <div class="col-6" id="campo-categoria">{% include '_campo.html' with campo=form.categoria_carta %}</div>
+        </div>
+        <div class="small">Ganancia por unidad: <strong id="ganancia">—</strong></div>
+      </div>
       {% include '_campo.html' with campo=form.minimo %}
       {% include '_campo.html' with campo=form.activo %}
       <div class="small text-secondary mb-3"><i class="bi bi-info-circle"></i> El stock inicial se carga con una <strong>compra</strong> o un <strong>conteo físico</strong> en la pantalla de inventario.
-        Productos que se venden tal cual (gaseosas, cervezas) también son insumos en "unidades".</div>
+        Los descartables (táper, bolsa) se agregan a la receta de cada plato marcados "solo para llevar".</div>
       <div class="d-flex gap-2 justify-content-between">
         {% if obj %}<button form="desactivar" class="btn btn-outline-danger"><i class="bi bi-archive"></i> Dejar de usar</button>{% else %}<span></span>{% endif %}
         <div class="d-flex gap-2">
@@ -31,4 +42,21 @@
     {% if obj %}<form method="post" action="{% url 'insumo_desactivar' obj.pk %}" id="desactivar" onsubmit="return confirm('¿Dejar de usar {{ obj.nombre|escapejs }}? Su historial se conserva.')">{% csrf_token %}</form>{% endif %}
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (() => {
+    const tipo = document.getElementById('id_tipo'), venta = document.getElementById('campos-venta');
+    const existente = document.getElementById('id_plato_existente'), cat = document.getElementById('campo-categoria');
+    const num = id => parseFloat((document.getElementById(id).value || '').replace(',', '.'));
+    const ver = () => {
+      venta.hidden = tipo.value !== 'reventa';
+      cat.hidden = !!existente.value;
+      const g = num('id_precio_venta') - num('id_costo');
+      document.getElementById('ganancia').textContent = isNaN(g) ? '—' : '{{ conf.moneda }} ' + g.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+    ['id_tipo', 'id_plato_existente', 'id_precio_venta', 'id_costo'].forEach(id => document.getElementById(id).addEventListener('input', ver));
+    tipo.addEventListener('change', ver); existente.addEventListener('change', ver); ver();
+  })();
+</script>
 {% endblock %}

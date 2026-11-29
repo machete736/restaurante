@@ -84,7 +84,7 @@ def agregar_item(request, pk):
         return redirect('pedido', pk)
     nuevo = form.save(commit=False)
     ya = sum(pedido.items.filter(plato=nuevo.plato, estado=Item.PENDIENTE).values_list('cantidad', flat=True))
-    if falta := faltantes([(nuevo.plato_id, ya + nuevo.cantidad)]):
+    if falta := faltantes([(nuevo.plato_id, ya + nuevo.cantidad, nuevo.para_llevar or pedido.tipo != Pedido.Tipo.MESA)]):
         messages.error(request, f'No alcanza el stock para {nuevo.plato.nombre}: falta {", ".join(falta)}.')
         return redirect('pedido', pk)
     # Mismo plato, misma nota, mismo apartado y aún sin enviar ni pagar: se suma a la fila (1x -> 2x).
@@ -124,7 +124,9 @@ def enviar_a_cocina(request, pk):
         with transaction.atomic():
             pendientes = pedido.items.filter(estado=Item.PENDIENTE)
             ids = list(pendientes.values_list('pk', flat=True))
-            descontar(list(pendientes.values_list('plato_id', 'cantidad')), f'Pedido #{pedido.pk}', request.user, pedido=pedido)
+            sin_mesa = pedido.tipo != Pedido.Tipo.MESA
+            descontar([(p, c, ll or sin_mesa) for p, c, ll in pendientes.values_list('plato_id', 'cantidad', 'para_llevar')],
+                      f'Pedido #{pedido.pk}', request.user, pedido=pedido)
             n = pendientes.filter(pk__in=ids).update(estado=Item.EN_COCINA, enviado_en=timezone.now())
     except StockInsuficiente as e:
         messages.error(request, f'{e} No se envió nada a cocina: quita o cambia esos platos.')

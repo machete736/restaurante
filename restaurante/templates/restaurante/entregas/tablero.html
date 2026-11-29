@@ -56,7 +56,7 @@
       <div class="small text-secondary mt-1">
         {% for i in p.items.all %}{{ i.cantidad }}× {{ i.plato.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}Sin platos todavía{% endfor %}
       </div>
-      <div class="d-flex align-items-center gap-2 mt-2">
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         <span class="fw-semibold precio">{{ conf.moneda }} {{ p.total|floatformat:2 }}</span>
         {% if p.saldo > 0 %}<span class="badge text-bg-danger">Por cobrar</span>{% elif p.pagos.all %}<span class="badge text-bg-success">Pagado</span>{% endif %}
         <span class="ms-auto d-flex gap-1">

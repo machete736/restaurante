@@ -47,7 +47,7 @@ class Plato(models.Model):
     @property
     def costo(self):
         """Costo de la receta con el último costo de cada insumo (None si no tiene receta)."""
-        lineas = list(self.receta.select_related('insumo'))
+        lineas = list(self.receta.filter(solo_llevar=False).select_related('insumo'))
         return sum((x.costo for x in lineas), 0) if lineas else None
 
     def save(self, *args, **kwargs):

@@ -10,13 +10,14 @@
     </div>
     <div class="row g-3 mb-3">
       <div class="col-4"><div class="card p-3 text-center"><div class="small text-secondary">Precio</div><div class="fs-5 fw-bold">{{ conf.moneda }} {{ plato.precio|floatformat:2 }}</div></div></div>
-      <div class="col-4"><div class="card p-3 text-center"><div class="small text-secondary">Costo</div><div class="fs-5 fw-bold">{{ conf.moneda }} {{ costo|floatformat:2 }}</div></div></div>
+      <div class="col-4"><div class="card p-3 text-center"><div class="small text-secondary">Costo</div><div class="fs-5 fw-bold">{{ conf.moneda }} {{ costo|floatformat:2 }}</div>{% if costo_llevar %}<div class="small text-secondary">+ {{ costo_llevar|floatformat:2 }} para llevar</div>{% endif %}</div></div>
       <div class="col-4"><div class="card p-3 text-center"><div class="small text-secondary">Margen</div><div class="fs-5 fw-bold {% if margen_pct < 30 %}text-danger{% else %}text-success{% endif %}">{{ margen_pct }}%</div><div class="small text-secondary">{{ conf.moneda }} {{ margen|floatformat:2 }}</div></div></div>
     </div>
     <div class="card mb-3">
       {% for l in lineas %}
       <div class="d-flex align-items-center gap-2 p-3 {% if not forloop.last %}border-bottom{% endif %}">
-        <span class="me-auto"><span class="fw-semibold">{{ l.insumo.nombre }}</span> <span class="text-secondary">· {{ l.cantidad|floatformat:"-3" }} {{ l.insumo.unidad }}</span></span>
+        <span class="me-auto"><span class="fw-semibold">{{ l.insumo.nombre }}</span> <span class="text-secondary">· {{ l.cantidad|floatformat:"-3" }} {{ l.insumo.unidad }}</span>
+          {% if l.solo_llevar %}<span class="badge text-bg-light border"><i class="bi bi-bag"></i> Solo para llevar</span>{% endif %}</span>
         <span class="precio text-secondary">{{ conf.moneda }} {{ l.costo|floatformat:2 }}</span>
         <form method="post">{% csrf_token %}<button class="btn btn-light btn-sm" name="quitar" value="{{ l.pk }}" aria-label="Quitar {{ l.insumo.nombre }}"><i class="bi bi-trash3"></i></button></form>
       </div>
@@ -32,8 +33,9 @@
       <div class="row g-2 align-items-start">
         <div class="col-sm-6">{% include '_campo.html' with campo=form.insumo %}</div>
         <div class="col-sm-4">{% include '_campo.html' with campo=form.cantidad %}</div>
-        <div class="col-sm-2 pt-sm-4"><button class="btn btn-primary w-100 mt-sm-2"><i class="bi bi-plus-lg"></i></button></div>
+        <div class="col-sm-2 pt-sm-4"><button class="btn btn-primary w-100 mt-sm-2" aria-label="Agregar"><i class="bi bi-plus-lg"></i></button></div>
       </div>
+      {% include '_campo.html' with campo=form.solo_llevar %}
     </form>
     {% endif %}
   </div>

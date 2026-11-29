@@ -44,7 +44,8 @@ def venta(request):
         carrito = leer_carrito(request)
         total = sum((p.precio * c for p, c in carrito), 0)
         form = CobrarForm(request.POST, platos=total, es_delivery=False)
-        falta = faltantes([(p.pk, c) for p, c in carrito])
+        llevar = request.POST.get('llevar') == 'on'
+        falta = faltantes([(p.pk, c, llevar) for p, c in carrito])
         if not carrito:
             messages.error(request, 'Agrega al menos un producto.')
         elif falta:
@@ -59,12 +60,12 @@ def venta(request):
                 messages.error(request, 'Revisa los datos de la factura.')
                 return redirect('venta')
             if datos['metodo_pago'] == MetodoPago.QR and qr_automatico(request.sucursal):
-                cobro = crear_cobro_qr(request, total, {'tipo': 'venta', 'lineas': lineas, 'cliente': cliente, 'cocina': a_cocina,
+                cobro = crear_cobro_qr(request, total, {'tipo': 'venta', 'lineas': lineas, 'cliente': cliente, 'cocina': a_cocina, 'llevar': llevar,
                                                         'factura': fac_cliente})
                 return redirect('qr_esperar', cobro.pk)
             try:
                 pago = vender([(pid, c, Decimal(pr)) for pid, c, pr in lineas], datos['metodo_pago'], datos['monto_recibido'],
-                              cliente, a_cocina, request.user, turno)
+                              cliente, a_cocina, request.user, turno, llevar=llevar)
             except CobroError as e:
                 messages.error(request, str(e))
                 return redirect('venta')

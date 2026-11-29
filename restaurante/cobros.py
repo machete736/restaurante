@@ -43,7 +43,9 @@ def cobrar_pedido(pedido_pk, item_ids, metodo, costo_envio, recibido, liberar, u
         # Lo pagado y aún no enviado pasa a cocina (y descuenta sus insumos).
         a_cocina = pedido.items.filter(pago=pago, estado=Item.PENDIENTE)
         try:
-            descontar(list(a_cocina.values_list('plato_id', 'cantidad')), f'Pedido #{pedido.pk}', usuario, pago=pago, pedido=pedido)
+            sin_mesa = pedido.tipo != Pedido.Tipo.MESA
+            descontar([(p, c, ll or sin_mesa) for p, c, ll in a_cocina.values_list('plato_id', 'cantidad', 'para_llevar')],
+                      f'Pedido #{pedido.pk}', usuario, pago=pago, pedido=pedido)
         except StockInsuficiente as e:
             raise CobroError(str(e)) from e
         a_cocina.update(estado=Item.EN_COCINA, enviado_en=ahora)
@@ -53,7 +55,7 @@ def cobrar_pedido(pedido_pk, item_ids, metodo, costo_envio, recibido, liberar, u
     return pago
 
 
-def vender(lineas, metodo, recibido, cliente, a_cocina, usuario, turno):
+def vender(lineas, metodo, recibido, cliente, a_cocina, usuario, turno, llevar=False):
     """Venta rápida: lineas = [(plato_id, cantidad, precio)]. Crea el pedido ya cerrado con su cobro."""
     ahora = timezone.now()
     platos = Plato.objects.in_bulk([pid for pid, _, _ in lineas])
@@ -64,14 +66,15 @@ def vender(lineas, metodo, recibido, cliente, a_cocina, usuario, turno):
     with transaction.atomic():
         pedido = Pedido.objects.create(tipo=Pedido.Tipo.MOSTRADOR, cliente=cliente[:100], mesero=usuario,
                                        estado=Pedido.Estado.PAGADO, cerrado_en=ahora)
+        # Para llevar: los platos van marcados así (recibo y comanda) y gastan sus descartables.
         pago = Pago.objects.create(pedido=pedido, turno=turno, metodo=metodo, monto=total, recibido=recibido, cobrado_por=usuario)
         PedidoItem.objects.bulk_create([
-            PedidoItem(pedido=pedido, plato=p, cantidad=c, precio_unitario=precio, pago=pago,
+            PedidoItem(pedido=pedido, plato=p, cantidad=c, precio_unitario=precio, pago=pago, para_llevar=llevar,
                        estado=Item.EN_COCINA if a_cocina else Item.ENTREGADO, enviado_en=ahora if a_cocina else None)
             for p, c, precio in lineas
         ])
         try:
-            descontar([(p.pk, c) for p, c, _ in lineas], f'Venta rápida #{pedido.pk}', usuario, pago=pago, pedido=pedido)
+            descontar([(p.pk, c, llevar) for p, c, _ in lineas], f'Venta rápida #{pedido.pk}', usuario, pago=pago, pedido=pedido)
         except StockInsuficiente as e:
             raise CobroError(str(e)) from e
     return pago

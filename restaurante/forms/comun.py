@@ -26,11 +26,12 @@ class Estilo:
             if isinstance(campo, forms.DecimalField):
                 campo.localize = True  # acepta "0,5" además de "0.5" (en Bolivia se escribe con coma)
                 campo.widget = w = forms.TextInput()
-                w.attrs.update({'inputmode': 'decimal', 'data-solo': 'decimal', 'autocomplete': 'off'})
+                w.attrs.update({'inputmode': 'decimal', 'data-solo': 'decimal', 'autocomplete': 'off',
+                                'data-decimales': campo.decimal_places if campo.decimal_places is not None else 2})
             elif isinstance(campo, forms.IntegerField):
                 campo.widget = w = forms.TextInput()
                 w.attrs.update({'inputmode': 'numeric', 'data-solo': 'numeros', 'autocomplete': 'off'})
-            if nombre in SOLO:
+            if nombre in SOLO and not isinstance(campo, forms.DecimalField):
                 w.attrs['data-solo'] = SOLO[nombre]
                 if SOLO[nombre] == 'telefono':
                     w.input_type = 'tel'

@@ -53,7 +53,14 @@
     </div>
     <div class="col-lg-4">
       <div class="card p-3">
-        <div class="mb-3"><label class="form-label" for="proveedor">Proveedor</label><input class="form-control" id="proveedor" name="proveedor" maxlength="100" value="{{ proveedor }}" placeholder="Ej. Mercado Rodríguez"></div>
+        <div class="mb-3">
+          <label class="form-label" for="proveedor">Proveedor</label>
+          <select class="form-select" id="proveedor" name="proveedor">
+            <option value="">Sin proveedor / mercado</option>
+            {% for p in proveedores %}<option value="{{ p.pk }}" {% if p == proveedor %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+          </select>
+          {% if 'Administrador' in roles %}<div class="form-text"><a href="{% url 'proveedor_nuevo' %}">+ Nuevo proveedor</a></div>{% endif %}
+        </div>
         <div class="mb-3"><label class="form-label" for="comprobante">N° de factura o recibo</label><input class="form-control" id="comprobante" name="comprobante" maxlength="40" value="{{ comprobante }}"></div>
         <div class="form-check form-switch mb-2">
           <input class="form-check-input" type="checkbox" role="switch" id="egreso" name="egreso" {% if egreso %}checked{% endif %}>

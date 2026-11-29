@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.urls import reverse
 
 from .. import tenant
-from ..models import Empresa, Existencia, Insumo, Movimiento, Pago, Pedido, PedidoItem, Plan, RecetaLinea, Sucursal
+from ..models import Empresa, Existencia, Insumo, Movimiento, Pago, Pedido, PedidoItem, Plan, Plato, RecetaLinea, Sucursal
 from .base import Base
 
 D = Decimal
@@ -217,8 +217,10 @@ class CompraConteoListaTests(InventarioBase):
 
     def test_compra_de_varios_insumos_y_gasto_en_egresos(self):
         from ..models import Egreso
+        from ..models import Proveedor
+        mercado = Proveedor.objects.create(nombre='Mercado')
         r = self.compra([(self.carne.pk, '2,5', '62'), (self.huevo.pk, '30', '1,10'), ('', '', '')],
-                        proveedor='Mercado', comprobante='123', egreso='on', metodo='caja')
+                        proveedor=mercado.pk, comprobante='123', egreso='on', metodo='caja')
         self.assertRedirects(r, reverse('inventario'))
         self.assertEqual((stock(self.carne), stock(self.huevo)), (D('2.5'), D('30')))
         self.carne.refresh_from_db()
@@ -264,3 +266,86 @@ class CompraConteoListaTests(InventarioBase):
         self.comprar(self.huevo, '3')
         r = self.client.get(reverse('inventario'))
         self.assertIn((self.lomo, 3), r.context['porciones'])
+
+
+class DescartablesReventaProveedoresTests(InventarioBase):
+    def setUp(self):
+        super().setUp()
+        self.usuario('Caja')
+        self.taper = Insumo.objects.create(nombre='Táper', unidad='u', costo=D('1'), tipo='descartable')
+        RecetaLinea.objects.create(plato=self.lomo, insumo=self.taper, cantidad=D('1'), solo_llevar=True)
+        self.comprar(self.carne, '5')
+        self.comprar(self.huevo, '10')
+        self.comprar(self.taper, '10')
+
+    def test_descartable_solo_se_gasta_al_llevar(self):
+        mesa = Pedido.objects.create(mesa=self.mesa)
+        a = PedidoItem.objects.create(pedido=mesa, plato=self.lomo, cantidad=2)
+        b = PedidoItem.objects.create(pedido=mesa, plato=self.lomo, cantidad=1, para_llevar=True, nota='x')
+        self.client.post(reverse('enviar_a_cocina', args=[mesa.pk]))
+        self.assertEqual((stock(self.taper), stock(self.huevo)), (D('9'), D('7')))  # solo el de llevar usa táper
+        delivery = Pedido.objects.create(tipo=Pedido.Tipo.DELIVERY, direccion='Calle 1', cliente='Ana')
+        PedidoItem.objects.create(pedido=delivery, plato=self.lomo, cantidad=2)
+        self.client.post(reverse('enviar_a_cocina', args=[delivery.pk]))
+        self.assertEqual(stock(self.taper), D('7'))
+        self.assertEqual(self.lomo.costo, D('13.20'))  # el táper no suma al costo de comer en el local
+
+    def test_venta_rapida_para_llevar_gasta_descartable(self):
+        self.client.post(reverse('venta'), {'linea': [f'{self.lomo.pk}:1'], 'metodo_pago': 'efectivo', 'monto_recibido': '100'})
+        self.assertEqual(stock(self.taper), D('10'))
+        self.client.post(reverse('venta'), {'linea': [f'{self.lomo.pk}:2'], 'metodo_pago': 'efectivo', 'monto_recibido': '100', 'llevar': 'on'})
+        self.assertEqual(stock(self.taper), D('8'))
+        self.assertTrue(Pedido.objects.order_by('-pk').first().items.get().para_llevar)
+
+    def test_sin_taper_se_puede_comer_en_el_local(self):
+        from ..stock import platos_sin_stock
+        Existencia.objects.filter(insumo=self.taper).update(cantidad=0)
+        self.assertNotIn(self.lomo.pk, platos_sin_stock())
+
+    def test_reventa_crea_el_producto_en_la_carta_y_muestra_ganancia(self):
+        self.admin()
+        r = self.client.post(reverse('insumo_nuevo'), {'nombre': 'Coca Cola 2L', 'tipo': 'reventa', 'unidad': 'u', 'costo': '11',
+                                                       'precio_venta': '16', 'categoria_carta': self.lomo.categoria_id, 'activo': 'on', 'minimo': '6'})
+        self.assertRedirects(r, reverse('inventario'))
+        coca = Insumo.objects.get(nombre='Coca Cola 2L')
+        self.assertEqual((coca.plato_venta.nombre, coca.plato_venta.precio), ('Coca Cola 2L', D('16')))
+        self.assertEqual(coca.plato_venta.receta.get().cantidad, D('1'))
+        inv = self.client.get(reverse('inventario'))
+        self.assertContains(inv, 'gana 5,00 c/u')
+        # editar: cambia el precio del mismo producto, no crea otro
+        self.client.post(reverse('insumo_editar', args=[coca.pk]), {'nombre': 'Coca Cola 2L', 'tipo': 'reventa', 'unidad': 'u', 'costo': '11',
+                                                                     'precio_venta': '17', 'plato_existente': coca.plato_venta_id, 'activo': 'on'})
+        coca.refresh_from_db()
+        self.assertEqual((coca.plato_venta.precio, Plato.objects.filter(nombre='Coca Cola 2L').count()), (D('17'), 1))
+
+    def test_reventa_pide_precio(self):
+        self.admin()
+        r = self.client.post(reverse('insumo_nuevo'), {'nombre': 'Fanta', 'tipo': 'reventa', 'unidad': 'u', 'costo': '5', 'activo': 'on'})
+        self.assertContains(r, 'Pon el precio al que se vende')
+
+    def test_proveedor_historial_y_pedido_por_whatsapp(self):
+        from ..models import Proveedor
+        prov = Proveedor.objects.create(nombre='Embol', rubro='refrescos', telefono='70011122', contacto='Don Luis')
+        self.huevo.proveedor = prov
+        self.huevo.save()
+        Existencia.objects.filter(insumo=self.huevo).update(cantidad=D('2'), minimo=D('6'))
+        r = self.client.post(reverse('inventario_compra'), {'insumo': [self.huevo.pk], 'cantidad': ['12'], 'costo': ['1,5'], 'proveedor': prov.pk})
+        self.assertRedirects(r, reverse('inventario'))
+        m = Movimiento.objects.filter(tipo='compra', proveedor=prov).get()
+        self.assertEqual(m.nota, 'Compra · Embol')
+        ficha = self.client.get(reverse('proveedor', args=[prov.pk]))
+        self.assertEqual(ficha.context['gasto_mes'], D('18.00'))
+        Existencia.objects.filter(insumo=self.huevo).update(cantidad=D('2'))
+        lista = self.client.get(reverse('lista_compras'))
+        prov_g, filas, _, wa = lista.context['grupos'][0]
+        self.assertEqual(prov_g, prov)
+        self.assertIn('https://wa.me/59170011122?text=Hola%20Don%20Luis', wa)
+        self.assertIn('10%20u%20de%20Huevo', wa)
+
+    def test_uso_semanal_y_dias_que_alcanza(self):
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        PedidoItem.objects.create(pedido=pedido, plato=self.lomo, cantidad=7)
+        self.client.post(reverse('enviar_a_cocina', args=[pedido.pk]))
+        r = self.client.get(reverse('inventario'))
+        huevo = next(i for i in r.context['insumos'] if i.pk == self.huevo.pk)
+        self.assertEqual((huevo.semana, huevo.dias), (D('7'), 3))

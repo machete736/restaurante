@@ -36,7 +36,7 @@ def fmt(n):
     return f'{n.normalize():f}'.replace('.', ',') if isinstance(n, Decimal) else str(n)
 
 
-def mover(insumo, cantidad, tipo, usuario=None, costo_unitario=None, nota='', pago=None, pedido=None):
+def mover(insumo, cantidad, tipo, usuario=None, costo_unitario=None, nota='', pago=None, pedido=None, proveedor=None):
     """Suma `cantidad` (negativa = sale) al stock de la sucursal activa y lo anota en el kárdex."""
     with transaction.atomic():
         ex = existencia(insumo)
@@ -47,7 +47,8 @@ def mover(insumo, cantidad, tipo, usuario=None, costo_unitario=None, nota='', pa
         if tipo == Tipo.COMPRA and costo_unitario is not None:
             Insumo.objects.filter(pk=insumo.pk).update(costo=costo_unitario)
         return Movimiento.objects.create(insumo=insumo, tipo=tipo, cantidad=cantidad, saldo=ex.cantidad, costo_unitario=costo_unitario,
-                                         nota=nota[:150], pago=pago, pedido=pedido, usuario=usuario)
+                                         nota=nota[:150], pago=pago, pedido=pedido, usuario=usuario,
+                                         proveedor=proveedor)
 
 
 def ajustar(insumo, contado, usuario=None, nota=''):
@@ -60,14 +61,21 @@ def ajustar(insumo, contado, usuario=None, nota=''):
 
 
 def consumo(lineas):
-    """[(plato_id, cantidad)] -> {insumo: cantidad total} según las recetas."""
-    vendidos = defaultdict(int)
-    for plato_id, cantidad in lineas:
+    """[(plato_id, cantidad[, para_llevar])] -> {insumo: cantidad total} según las recetas.
+
+    Lo marcado "solo para llevar" en la receta (táper, bolsa) se cuenta solo en las líneas para llevar.
+    """
+    vendidos, llevar = defaultdict(int), defaultdict(int)
+    for plato_id, cantidad, *resto in lineas:
         vendidos[plato_id] += cantidad
+        if resto and resto[0]:
+            llevar[plato_id] += cantidad
     total, insumos = defaultdict(int), {}
     for linea in RecetaLinea.objects.filter(plato_id__in=vendidos).select_related('insumo'):
-        total[linea.insumo_id] += linea.cantidad * vendidos[linea.plato_id]
-        insumos[linea.insumo_id] = linea.insumo
+        n = llevar[linea.plato_id] if linea.solo_llevar else vendidos[linea.plato_id]
+        if n:
+            total[linea.insumo_id] += linea.cantidad * n
+            insumos[linea.insumo_id] = linea.insumo
     return {insumos[i]: c for i, c in sorted(total.items())}  # orden fijo: evita bloqueos cruzados
 
 
@@ -101,4 +109,4 @@ def platos_sin_stock():
     if not usa_inventario():
         return set()
     hay = {e.insumo_id: e.cantidad for e in Existencia.objects.all()}
-    return {r.plato_id for r in RecetaLinea.objects.all() if hay.get(r.insumo_id, 0) < r.cantidad}
+    return {r.plato_id for r in RecetaLinea.objects.filter(solo_llevar=False) if hay.get(r.insumo_id, 0) < r.cantidad}

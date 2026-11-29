@@ -193,7 +193,7 @@
           <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'stock' %}true{% else %}false{% endif %}" aria-controls="g-stock"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario y gastos</span><i class="bi bi-chevron-down flecha"></i></button>
           <div class="sub" id="g-stock">
           {% if plan_suc.inventario %}
-          <a class="nav-link {% if url == 'inventario' or url == 'insumo_nuevo' or url == 'insumo_editar' or url == 'kardex' or url == 'inventario_compra' or url == 'inventario_conteo' or url == 'lista_compras' %}active{% endif %}" href="{% url 'inventario' %}" title="Inventario"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario</span></a>
+          <a class="nav-link {% if url == 'inventario' or url == 'insumo_nuevo' or url == 'insumo_editar' or url == 'kardex' or url == 'inventario_compra' or url == 'inventario_conteo' or url == 'lista_compras' or url == 'proveedores' or url == 'proveedor' or url == 'proveedor_nuevo' or url == 'proveedor_editar' %}active{% endif %}" href="{% url 'inventario' %}" title="Inventario"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario</span></a>
           {% endif %}
           <a class="nav-link {% if url == 'egresos' %}active{% endif %}" href="{% url 'egresos' %}" title="Egresos"><i class="bi bi-wallet2"></i><span class="etiqueta">Egresos</span></a>
           </div>
@@ -355,16 +355,16 @@
     numeros: v => v.replace(/\D/g, ''),
     telefono: v => v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''),
     letras: v => v.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]/g, ''),
-    decimal: v => {
+    decimal: (v, el) => {
       v = v.replace(/,/g, '.').replace(/[^\d.]/g, '');
       const i = v.indexOf('.');
-      return i < 0 ? v : v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2);
+      return i < 0 ? v : v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, +(el.dataset.decimales || 2));
     },
   };
   document.addEventListener('input', e => {
     const f = filtros[e.target.dataset?.solo];
     if (!f) return;
-    const limpio = f(e.target.value);
+    const limpio = f(e.target.value, e.target);
     if (limpio !== e.target.value) {
       e.target.value = limpio;
       e.target.classList.add('is-invalid');

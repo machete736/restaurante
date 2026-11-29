@@ -129,6 +129,16 @@
 50. **Inventario**: compra de varios insumos en una sola pantalla (opcional: anotar el gasto en Egresos como
     "Compras de insumos", con la misma regla de efectivo de la caja), conteo físico de todo a la vez (vacío = no se toca),
     lista de compras (insumos en o bajo su mínimo; se sugiere llegar al doble del mínimo) y "platos que se acaban pronto".
+51. **Delivery con repartidores** (propios o externos, sin usuario): al despachar se elige de la lista (muestra cuántos
+    lleva cada uno) y el **pago del viaje lo decide el vendedor**. El pedido se le manda por **WhatsApp** (cliente,
+    dirección, mapa, lo que lleva, pagado/falta, su pago). **Sin ningún pago del cliente no sale**; el repartidor no cobra.
+    Lo que se le debe se paga desde Repartidores y queda en Egresos como "Sueldo / pago a empleado".
+52. **Proveedores** (de la empresa): rubro, celular, NIT, notas; las compras quedan ligadas al proveedor (historial y
+    gasto del mes) y la lista de compras se agrupa por proveedor con botón "Pedir por WhatsApp".
+53. **Tipos de insumo**: ingrediente, **descartable** (en la receta como "solo para llevar": se descuenta solo en
+    platos para llevar, delivery o venta rápida marcada "para llevar"; no impide vender para comer en el local) y
+    **reventa** (precio de compra + producto de la carta con su precio de venta: muestra la ganancia por unidad).
+    Inventario muestra el uso de los últimos 7 días y para cuántos días alcanza.
 46. QR de la factura con `segno` (sin internet).
 6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
 7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).

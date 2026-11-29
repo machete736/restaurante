@@ -48,7 +48,7 @@ def finalizar(cobro, aviso=None, usuario=None):
                                      cobro.creado_por, turno, total_esperado=cobro.monto)
             else:
                 pago = vender([(pid, c, Decimal(pr)) for pid, c, pr in d['lineas']], MetodoPago.QR, None, d['cliente'],
-                              d['cocina'], cobro.creado_por, turno)
+                              d['cocina'], cobro.creado_por, turno, llevar=d.get('llevar', False))
         except CobroError as e:
             return None, str(e)
         cobro.estado, cobro.pago, cobro.confirmado_en = Estado.CONFIRMADO, pago, timezone.now()

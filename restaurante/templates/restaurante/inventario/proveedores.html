@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load restaurante %}
+{% block titulo %}Proveedores{% endblock %}
+{% block titulo_barra %}Inventario · Proveedores{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1>Proveedores</h1><p>A quién le compras refrescos, plásticos, carnes... con su número y el historial de compras.</p></div>
+  <a href="{% url 'inventario' %}" class="btn btn-light border"><i class="bi bi-arrow-left"></i> Inventario</a>
+  {% if 'Administrador' in roles %}<a href="{% url 'proveedor_nuevo' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo proveedor</a>{% endif %}
+</div>
+<div class="row g-3">
+  {% for p in proveedores %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card p-3 h-100 {% if not p.activo %}opacity-50{% endif %}">
+      <div class="d-flex align-items-start gap-2">
+        <a href="{% url 'proveedor' p.pk %}" class="me-auto text-body text-decoration-none" style="min-width:0">
+          <div class="fw-semibold text-truncate">{{ p.nombre }}</div>
+          <div class="small text-secondary">{{ p.get_rubro_display }}{% if p.contacto %} · {{ p.contacto }}{% endif %}</div>
+        </a>
+        {% if p.telefono %}<a class="btn btn-sm btn-light border text-success" target="_blank" rel="noopener" href="{{ p.telefono|whatsapp:conf.codigo_pais }}" aria-label="WhatsApp a {{ p.nombre }}"><i class="bi bi-whatsapp"></i></a>
+        <a class="btn btn-sm btn-light border" href="tel:{{ p.telefono }}" aria-label="Llamar a {{ p.nombre }}"><i class="bi bi-telephone"></i></a>{% endif %}
+      </div>
+      <div class="small mt-2">{% if p.telefono %}<i class="bi bi-phone"></i> {{ p.telefono }}{% endif %}{% if p.nit %} · NIT {{ p.nit }}{% endif %}</div>
+      {% if p.notas %}<div class="small text-secondary mt-1">{{ p.notas }}</div>{% endif %}
+      <div class="small text-secondary mt-2">{% if p.ultima %}Última compra: {{ p.ultima|date:"d/m/Y" }}{% else %}Sin compras registradas{% endif %}</div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="card p-4 text-center text-secondary"><i class="bi bi-truck fs-2 d-block mb-2"></i>Aún no hay proveedores.{% if 'Administrador' in roles %} <a href="{% url 'proveedor_nuevo' %}">Agrega el primero</a>.{% endif %}</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

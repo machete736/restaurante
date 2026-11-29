@@ -17,6 +17,7 @@
 <div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
   <div class="me-auto"><h1>Inventario</h1><p>Stock de insumos de esta sucursal. Las ventas descuentan solas según la receta de cada plato.</p></div>
   <a href="{% url 'lista_compras' %}" class="btn btn-light border"><i class="bi bi-list-check"></i> Lista de compras{% if n_comprar %} <span class="badge text-bg-warning">{{ n_comprar }}</span>{% endif %}</a>
+  <a href="{% url 'proveedores' %}" class="btn btn-light border"><i class="bi bi-truck"></i> Proveedores</a>
   <a href="{% url 'inventario_conteo' %}" class="btn btn-light border"><i class="bi bi-clipboard-check"></i> Conteo físico</a>
   <a href="{% url 'inventario_compra' %}" class="btn btn-primary"><i class="bi bi-cart-plus"></i> Registrar compra</a>
   {% if 'Administrador' in roles %}<a href="{% url 'insumo_nuevo' %}" class="btn btn-outline-dark"><i class="bi bi-plus-lg"></i> Nuevo insumo</a>{% endif %}
@@ -44,8 +45,11 @@
       <div class="insumo item" data-buscar="{{ i.nombre|lower }}">
         <div style="min-width:0">
           <div class="fw-semibold text-truncate">{{ i.nombre }}
-            <span class="chip-est est-{{ i.ex.estado }}">{% if i.ex.estado == 'ok' %}OK{% elif i.ex.estado == 'bajo' %}Bajo{% else %}Agotado{% endif %}</span></div>
-          <div class="small text-secondary">mín. {{ i.ex.minimo|floatformat:"-3" }} {{ i.unidad }} · {{ conf.moneda }} {{ i.costo|floatformat:2 }}/{{ i.unidad }}
+            <span class="chip-est est-{{ i.ex.estado }}">{% if i.ex.estado == 'ok' %}OK{% elif i.ex.estado == 'bajo' %}Bajo{% else %}Agotado{% endif %}</span>
+            {% if i.tipo == 'descartable' %}<span class="badge text-bg-light border fw-normal"><i class="bi bi-bag"></i> Descartable</span>{% elif i.tipo == 'reventa' %}<span class="badge text-bg-light border fw-normal"><i class="bi bi-cup-straw"></i> Reventa</span>{% endif %}</div>
+          {% if i.tipo == 'reventa' and i.plato_venta %}<div class="small">Compra {{ i.costo|floatformat:2 }} · venta {{ i.plato_venta.precio|floatformat:2 }} · <span class="{% if i.ganancia > 0 %}text-success{% else %}text-danger{% endif %} fw-semibold">gana {{ i.ganancia|floatformat:2 }} c/u</span></div>{% endif %}
+          {% if i.semana %}<div class="small text-secondary">Se usan {{ i.semana|floatformat:"-3" }} {{ i.unidad }}/semana{% if i.dias is not None %} · alcanza {% if i.dias < 1 %}menos de 1 día{% else %}~{{ i.dias }} día{{ i.dias|pluralize }}{% endif %}{% endif %}</div>{% endif %}
+          <div class="small text-secondary">mín. {{ i.ex.minimo|floatformat:"-3" }} {{ i.unidad }} · {{ conf.moneda }} {{ i.costo|floatformat:2 }}/{{ i.unidad }}{% if i.proveedor %} · <a href="{% url 'proveedor' i.proveedor.pk %}">{{ i.proveedor.nombre }}</a>{% endif %}
             · <a href="{% url 'kardex' i.pk %}">kárdex</a>{% if 'Administrador' in roles %} · <a href="{% url 'insumo_editar' i.pk %}">editar</a>{% endif %}
             · <a href="{% url 'inventario_compra' %}?insumo={{ i.pk }}">+ compra</a></div>
         </div>
