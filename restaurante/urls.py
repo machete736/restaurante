@@ -33,6 +33,10 @@ urlpatterns = [
     # Delivery y para llevar
     path('entregas/', entregas.tablero, name='entregas'),
     path('entregas/<int:pk>/salir/', entregas.salir, name='entrega_salir'),
+    path('entregas/repartidores/', entregas.repartidores, name='repartidores'),
+    path('entregas/repartidores/nuevo/', entregas.repartidor_form, name='repartidor_nuevo'),
+    path('entregas/repartidores/<int:pk>/', entregas.repartidor_form, name='repartidor_editar'),
+    path('entregas/repartidores/<int:pk>/pagar/', entregas.repartidor_pagar, name='repartidor_pagar'),
     path('entregas/<int:pk>/entregar/', entregas.entregar, name='entrega_entregar'),
 
     # Reservas

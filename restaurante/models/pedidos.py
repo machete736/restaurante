@@ -51,6 +51,12 @@ class Pedido(models.Model):
     lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     hora_entrega = models.TimeField('Para qué hora', null=True, blank=True)
     repartidor = models.CharField(max_length=80, blank=True)
+    repartidor_ref = models.ForeignKey('Repartidor', on_delete=models.PROTECT, null=True, blank=True, related_name='pedidos',
+                                       verbose_name='repartidor de la lista')
+    pago_repartidor = models.DecimalField('Pago al repartidor por el viaje', max_digits=8, decimal_places=2, default=0,
+                                          validators=[MinValueValidator(0)])
+    pago_repartidor_egreso = models.ForeignKey('Egreso', on_delete=models.SET_NULL, null=True, blank=True, related_name='viajes',
+                                               help_text='Egreso con el que se le pagó este viaje.')
     en_camino_en = models.DateTimeField(null=True, blank=True)
     entregado_en = models.DateTimeField(null=True, blank=True)
     mesero = models.ForeignKey(

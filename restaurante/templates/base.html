@@ -179,7 +179,7 @@
           <div class="sub" id="g-salon">
           {% if 'Mesero' in roles or 'Caja' in roles %}
           <a class="nav-link {% if url == 'mesas' or url == 'pedido' %}active{% endif %}" href="{% url 'mesas' %}" title="Mesas"><i class="bi bi-grid-3x3-gap"></i><span class="etiqueta">Mesas</span></a>
-          <a class="nav-link {% if url == 'entregas' or url == 'nuevo_pedido' %}active{% endif %}" href="{% url 'entregas' %}" title="Delivery y para llevar"><i class="bi bi-scooter"></i><span class="etiqueta">Delivery y para llevar</span></a>
+          <a class="nav-link {% if url == 'entregas' or url == 'nuevo_pedido' or url == 'repartidores' or url == 'repartidor_nuevo' or url == 'repartidor_editar' %}active{% endif %}" href="{% url 'entregas' %}" title="Delivery y para llevar"><i class="bi bi-scooter"></i><span class="etiqueta">Delivery y para llevar</span></a>
           <a class="nav-link {% if url == 'reservas' or url == 'reserva_nueva' or url == 'reserva_editar' %}active{% endif %}" href="{% url 'reservas' %}" title="Reservas"><i class="bi bi-calendar-check"></i><span class="etiqueta">Reservas</span></a>
           {% endif %}
           {% if 'Cocina' in roles and conf.usa_pantalla %}

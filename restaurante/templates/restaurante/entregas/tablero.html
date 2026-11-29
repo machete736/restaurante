@@ -25,10 +25,18 @@
     <h1>Delivery y para llevar</h1>
     <p>Se actualiza solo. Suena un aviso cuando un pedido queda listo.</p>
   </div>
+  <a href="{% url 'repartidores' %}" class="btn btn-light border"><i class="bi bi-person-badge"></i> Repartidores</a>
   <a href="{% url 'nuevo_pedido' %}?tipo=llevar" class="btn btn-dark"><i class="bi bi-bag"></i> Para llevar</a>
   <a href="{% url 'nuevo_pedido' %}?tipo=delivery" class="btn btn-primary"><i class="bi bi-scooter"></i> Nuevo delivery</a>
 </div>
 
+{% if despachado and despachado.wa_repartidor %}
+<div class="alert alert-primary d-flex flex-wrap align-items-center gap-2" role="status">
+  <i class="bi bi-scooter fs-4"></i>
+  <div class="me-auto"><strong>{{ despachado.destino }}</strong> salió con <strong>{{ despachado.repartidor }}</strong>. Mándale la ubicación y el detalle:</div>
+  <a class="btn btn-success" target="_blank" rel="noopener" href="{{ despachado.wa_repartidor }}" autofocus><i class="bi bi-whatsapp"></i> Enviar por WhatsApp</a>
+</div>
+{% endif %}
 <div id="tablero" data-firma="{{ firma }}" data-listos="{{ n_listos }}">
 <div class="tablero">
   {% for clave, nombre, icono, pedidos in columnas %}
@@ -53,16 +61,15 @@
         {% if p.saldo > 0 %}<span class="badge text-bg-danger">Por cobrar</span>{% elif p.pagos.all %}<span class="badge text-bg-success">Pagado</span>{% endif %}
         <span class="ms-auto d-flex gap-1">
           {% if p.lat is not None %}<a class="btn btn-sm btn-light border" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ p.lat|unlocalize }},{{ p.lng|unlocalize }}" aria-label="Cómo llegar"><i class="bi bi-sign-turn-right"></i></a>{% endif %}
+          {% if p.wa_repartidor %}<a class="btn btn-sm btn-primary" target="_blank" rel="noopener" href="{{ p.wa_repartidor }}" aria-label="Mandar el pedido a {{ p.repartidor }}" title="Mandar a {{ p.repartidor }}"><i class="bi bi-person-badge"></i></a>{% endif %}
           {% if p.telefono %}<a class="btn btn-sm btn-light border text-success" target="_blank" rel="noopener" href="{% if clave == 'listo' %}{% aviso_whatsapp p.telefono 'listo' %}{% elif clave == 'en_camino' %}{% aviso_whatsapp p.telefono 'en_camino' %}{% else %}{{ p.telefono|whatsapp:conf.codigo_pais }}{% endif %}" aria-label="WhatsApp a {{ p.cliente }}"><i class="bi bi-whatsapp"></i></a>{% endif %}
         </span>
       </div>
       {% if clave == 'listo' or clave == 'en_camino' %}
       <div class="d-flex gap-2 mt-2">
         {% if clave == 'listo' and p.tipo == 'delivery' %}
-        <form method="post" action="{% url 'entrega_salir' p.pk %}" class="flex-fill">
-          {% csrf_token %}
-          <button class="btn btn-sm btn-primary w-100"><i class="bi bi-scooter"></i> Salió</button>
-        </form>
+        <button type="button" class="btn btn-sm btn-primary flex-fill despachar" data-bs-toggle="modal" data-bs-target="#modal-despachar"
+                data-url="{% url 'entrega_salir' p.pk %}" data-destino="{{ p.destino }}" data-envio="{{ p.costo_envio|floatformat:'-2' }}" data-pagado="{% if p.pagado > 0 %}1{% endif %}"><i class="bi bi-scooter"></i> Salió</button>
         {% endif %}
         <form method="post" action="{% url 'entrega_entregar' p.pk %}" class="flex-fill">
           {% csrf_token %}
@@ -80,10 +87,36 @@
   {% endfor %}
 </div>
 </div>
+<div class="modal fade" id="modal-despachar" tabindex="-1" aria-labelledby="titulo-despachar" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" class="modal-content" id="form-despachar">
+      {% csrf_token %}
+      <div class="modal-header"><h2 class="modal-title h5" id="titulo-despachar"><i class="bi bi-scooter"></i> Sale a entregar</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <div class="modal-body">
+        <div class="fw-semibold mb-2" id="despachar-destino"></div>
+        <div class="alert alert-danger small py-2" id="despachar-sin-pago" hidden><i class="bi bi-exclamation-triangle"></i> El cliente todavía no pagó nada. Cóbrale antes (aunque sea una parte).</div>
+        {% include 'restaurante/entregas/_despachar.html' with id='modal' envio=None %}
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" id="despachar-ok" {% if not repartidores %}disabled{% endif %}><i class="bi bi-check2"></i> Salió</button></div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'restaurante/sonido.js' %}"></script>
 <script>
+  // El modal está fuera del tablero (que se recarga solo cada 15 s) para no perder lo que se está llenando.
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.despachar');
+    if (!b) return;
+    const f = document.getElementById('form-despachar');
+    f.action = b.dataset.url;
+    document.getElementById('despachar-destino').textContent = b.dataset.destino;
+    const pago = f.querySelector('.pago-repartidor');
+    if (pago) pago.value = b.dataset.envio && b.dataset.envio !== '0' ? b.dataset.envio : '';
+    document.getElementById('despachar-sin-pago').hidden = !!b.dataset.pagado;
+    {% if repartidores %}document.getElementById('despachar-ok').disabled = !b.dataset.pagado;{% endif %}
+  });
   setInterval(async () => {
     if (document.hidden) return;
     try {

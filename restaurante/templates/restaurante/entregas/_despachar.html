@@ -1,0 +1,17 @@
+{# Elegir repartidor y su pago por el viaje. Necesita: repartidores, envio (sugerido), pagado. #}
+{% if repartidores %}
+<div class="mb-2">
+  <label class="form-label small mb-1" for="rep-{{ id }}">Repartidor</label>
+  <select class="form-select" id="rep-{{ id }}" name="repartidor_ref" required>
+    <option value="">Elige quién lo lleva</option>
+    {% for r in repartidores %}<option value="{{ r.pk }}">{{ r.nombre }} — {% if r.en_camino %}lleva {{ r.en_camino }}{% else %}libre{% endif %}{% if r.externo %} · externo{% endif %}</option>{% endfor %}
+  </select>
+</div>
+<div class="mb-2">
+  <label class="form-label small mb-1" for="pago-{{ id }}">Pago al repartidor por el viaje ({{ conf.moneda }})</label>
+  <input class="form-control pago-repartidor" id="pago-{{ id }}" name="pago_repartidor" inputmode="decimal" autocomplete="off" value="{{ envio|default_if_none:''|floatformat:'-2' }}" placeholder="0">
+  <div class="form-text">Lo decides tú. Se acumula y se le paga desde Repartidores (queda en Egresos).</div>
+</div>
+{% else %}
+<div class="alert alert-warning small mb-2">No hay repartidores registrados. {% if 'Administrador' in roles %}<a href="{% url 'repartidor_nuevo' %}">Agrega uno</a>.{% else %}Pide al administrador que los agregue.{% endif %}</div>
+{% endif %}

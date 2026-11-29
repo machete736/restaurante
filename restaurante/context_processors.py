@@ -6,7 +6,7 @@ from .views.comun import CAJA, caja_abierta, roles_de
 MENU = {  # url_name -> grupo del menú lateral que se abre en esa página
     'plataforma': ['plataforma', 'empresa_nueva', 'empresa_editar', 'sucursal_nueva', 'sucursal_editar', 'planes', 'plan_editar'],
     'ventas': ['venta', 'caja', 'cobrar', 'recibo', 'cerrar_turno', 'corte', 'qr_esperar', 'facturas', 'factura'],
-    'salon': ['mesas', 'pedido', 'nuevo_pedido', 'entregas', 'reservas', 'reserva_nueva', 'reserva_editar', 'cocina', 'comanda'],
+    'salon': ['mesas', 'pedido', 'nuevo_pedido', 'entregas', 'repartidores', 'repartidor_nuevo', 'repartidor_editar', 'reservas', 'reserva_nueva', 'reserva_editar', 'cocina', 'comanda'],
     'stock': ['inventario', 'insumo_nuevo', 'insumo_editar', 'kardex', 'inventario_compra', 'inventario_conteo', 'lista_compras', 'egresos'],
     'admin': ['reportes', 'platos_gestion', 'plato_nuevo', 'plato_editar', 'receta', 'mesas_gestion', 'mesa_nueva', 'mesa_editar',
               'usuarios', 'usuario_nuevo', 'usuario_editar', 'turnos'],

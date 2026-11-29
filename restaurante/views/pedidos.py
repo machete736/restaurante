@@ -48,8 +48,14 @@ def detalle(request, pk):
             p.sin_stock = p.pk in sin_stock
     total = pedido.costo_envio + sum((i.subtotal for i in items), 0)
     pagado = pedido.pagado
+    if pedido.tipo == Pedido.Tipo.DELIVERY:
+        from .entregas import enlace_repartidor, lista_repartidores
+        pedido.wa_repartidor = enlace_repartidor(pedido)
+        repartidores = lista_repartidores()
+    else:
+        repartidores = []
     return render(request, 'restaurante/pedidos/detalle.html', {
-        'pedido': pedido,
+        'pedido': pedido, 'repartidores': repartidores,
         'abierto': pedido.estado == ABIERTO,
         'items': items,
         'items_servir': [i for i in items if not i.para_llevar],

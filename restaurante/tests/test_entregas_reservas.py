@@ -4,11 +4,12 @@ from decimal import Decimal
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import Configuracion, Mesa, Pago, Pedido, PedidoItem, Reserva, coordenadas
+from ..models import Configuracion, Egreso, Mesa, Pago, Pedido, PedidoItem, Repartidor, Reserva, Turno, coordenadas
 from ..templatetags.restaurante import whatsapp
 from .base import Base
 
 Item = PedidoItem.Estado
+D = Decimal
 
 
 class UbicacionTests(Base):
@@ -62,9 +63,16 @@ class TableroEntregasTests(Base):
         self.assertEqual(r.status_code, 200)
         self.assertIn(d, r.context['columnas'][2][3])  # columna "Listos"
 
-        self.client.post(reverse('entrega_salir', args=[d.pk]), {'repartidor': 'Pedro'})
+        pedro = Repartidor.objects.create(nombre='Pedro', telefono='71234567')
+        r = self.client.post(reverse('entrega_salir', args=[d.pk]), {'repartidor_ref': pedro.pk, 'pago_repartidor': '10'}, follow=True)
+        self.assertContains(r, 'tiene que pagar antes')  # sin ningún pago no sale
+        Pago.objects.create(pedido=d, metodo='qr', monto=D('20'))
+        r = self.client.post(reverse('entrega_salir', args=[d.pk]), {'repartidor_ref': pedro.pk, 'pago_repartidor': '10'})
+        self.assertRedirects(r, reverse('entregas') + f'?wa={d.pk}')
         d.refresh_from_db()
-        self.assertEqual((d.etapa, d.repartidor), ('en_camino', 'Pedro'))
+        self.assertEqual((d.etapa, d.repartidor, d.repartidor_ref, d.pago_repartidor), ('en_camino', 'Pedro', pedro, D('10')))
+        tablero = self.client.get(r.url)
+        self.assertContains(tablero, 'https://wa.me/59171234567?text=')
         self.client.post(reverse('entrega_entregar', args=[d.pk]))
         d.refresh_from_db()
         self.assertEqual(d.etapa, 'entregado')
@@ -174,3 +182,61 @@ class DashboardNuevoTests(Base):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(len(r.context['demoradas']), 1)
         self.assertEqual(r.context['mesas'][0].estado_dash, 'ocupada')
+
+
+class RepartidoresTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.cajera = self.usuario('Caja')
+        Turno.objects.update(monto_inicial=D('100'))
+        self.juan = Repartidor.objects.create(nombre='Juan', telefono='70000001')
+
+    def despachado(self, pago='10', **extra):
+        d = Pedido.objects.create(tipo=Pedido.Tipo.DELIVERY, cliente='Ana', telefono='7000000', direccion='Calle 1',
+                                  ubicacion='-17.3900, -66.1500', costo_envio=D('8'), **extra)
+        PedidoItem.objects.create(pedido=d, plato=self.lomo, cantidad=2, nota='sin cebolla')
+        Pago.objects.create(pedido=d, metodo='qr', monto=D('50'))
+        self.client.post(reverse('entrega_salir', args=[d.pk]), {'repartidor_ref': self.juan.pk, 'pago_repartidor': pago})
+        d.refresh_from_db()
+        return d
+
+    def test_mensaje_para_el_repartidor(self):
+        from ..views.entregas import mensaje_repartidor
+        d = self.despachado()
+        m = mensaje_repartidor(d)
+        for texto in ('Pedido #', 'Cliente: Ana · 7000000', 'Dirección: Calle 1', 'destination=-17.390000,-66.150000',
+                      f'2 x {self.lomo.nombre} (sin cebolla)', 'Pagado: Bs 50,00', 'Falta: Bs ', 'Tu pago por el viaje: Bs 10,00'):
+            self.assertIn(texto, m)
+
+    def test_pagar_viajes_queda_en_egresos_como_pago_a_empleado(self):
+        self.despachado('10')
+        self.despachado('12,50')
+        self.despachado('0')
+        r = self.client.get(reverse('repartidores'))
+        juan = r.context['repartidores'][0]
+        self.assertEqual((juan.n_por_pagar, juan.por_pagar, juan.en_camino), (2, D('22.50'), 3))
+        self.client.post(reverse('repartidor_pagar', args=[self.juan.pk]), {'metodo': 'caja'})
+        e = Egreso.objects.get()
+        self.assertEqual((e.categoria, e.monto, e.proveedor, e.metodo), ('sueldo', D('22.50'), 'Juan', 'caja'))
+        self.assertIn('2 viaje(s) de Juan', e.descripcion)
+        self.assertEqual(Pedido.objects.filter(pago_repartidor_egreso=e).count(), 2)
+        self.client.post(reverse('repartidor_pagar', args=[self.juan.pk]), {'metodo': 'caja'})
+        self.assertEqual(Egreso.objects.count(), 1)  # no se paga dos veces
+
+    def test_no_paga_con_caja_sin_efectivo(self):
+        self.despachado('500')
+        r = self.client.post(reverse('repartidor_pagar', args=[self.juan.pk]), {'metodo': 'caja'}, follow=True)
+        self.assertContains(r, 'En la caja solo hay')
+        self.assertFalse(Egreso.objects.exists())
+
+    def test_repartidor_inactivo_no_se_elige(self):
+        self.juan.activo = False
+        self.juan.save()
+        d = self.despachado()
+        self.assertIsNone(d.en_camino_en)
+
+    def test_solo_el_admin_crea_repartidores(self):
+        self.assertEqual(self.client.get(reverse('repartidor_nuevo')).status_code, 403)
+        self.admin()
+        self.client.post(reverse('repartidor_nuevo'), {'nombre': 'Luis', 'telefono': '70000002', 'externo': 'on', 'activo': 'on'})
+        self.assertTrue(Repartidor.objects.filter(nombre='Luis').exists())
