@@ -123,6 +123,12 @@
     Pendiente: firma digital (modalidad electrónica) y validar contra el WSDL/XSD del piloto con un token real.
 47. **Los clientes no ven los planes** (nombres ni precios): ven "función no habilitada / comunícate con el proveedor".
 48. **Menú lateral en grupos desplegables**; se abre el grupo de la página actual y los abiertos se recuerdan.
+49. **Impresión al cobrar**: el cobro por **QR** imprime solo (recibo o factura) y vuelve a la caja; en **efectivo y
+    tarjeta** se muestra el recibo con el botón Imprimir enfocado (Enter). Impresora térmica: navegador con
+    `--kiosk-printing` y la térmica como predeterminada (imprime sin diálogo).
+50. **Inventario**: compra de varios insumos en una sola pantalla (opcional: anotar el gasto en Egresos como
+    "Compras de insumos", con la misma regla de efectivo de la caja), conteo físico de todo a la vez (vacío = no se toca),
+    lista de compras (insumos en o bajo su mínimo; se sugiere llegar al doble del mínimo) y "platos que se acaban pronto".
 46. QR de la factura con `segno` (sin internet).
 6. Roles: **Mesero, Cocina, Caja** + administrador (ver 39). Sin inventario por ahora.
 7. **PostgreSQL** (también en desarrollo; credenciales por variables `DB_*`).

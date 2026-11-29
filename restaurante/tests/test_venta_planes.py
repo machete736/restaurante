@@ -19,10 +19,13 @@ class VentaRapidaTests(Base):
     def vender(self, lineas, **extra):
         return self.client.post(self.url, {'linea': lineas, 'metodo_pago': 'efectivo', **extra})
 
-    def test_cobra_e_imprime_en_un_paso(self):
+    def test_cobra_en_un_paso_y_efectivo_se_imprime_a_mano(self):
         r = self.vender([f'{self.lomo.pk}:2', f'{self.chicha.pk}:1'], monto_recibido='100', cliente='Ana')
         pago = Pago.objects.get()
-        self.assertRedirects(r, reverse('recibo', args=[pago.pk]) + '?imprimir=1&volver=venta')
+        self.assertRedirects(r, reverse('recibo', args=[pago.pk]) + '?volver=venta')
+        recibo = self.client.get(r.url)
+        self.assertNotContains(recibo, 'window.print(), 300')
+        self.assertContains(recibo, 'autofocus')
         pedido = pago.pedido
         self.assertEqual((pedido.tipo, pedido.estado, pedido.cliente), (Pedido.Tipo.MOSTRADOR, Pedido.Estado.PAGADO, 'Ana'))
         self.assertEqual((pago.monto, pago.vuelto, pago.cobrado_por), (Decimal('73.00'), Decimal('27.00'), self.cajera))

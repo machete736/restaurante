@@ -25,7 +25,7 @@
 {% block contenido %}
 <div class="d-flex flex-wrap justify-content-center gap-2 mb-3 d-print-none">
   <a href="{% url 'facturas' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Facturas</a>
-  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+  <button class="btn btn-primary px-4" onclick="window.print()" {% if not imprimir %}autofocus{% endif %}><i class="bi bi-printer"></i> Imprimir</button>
   <a href="{% url 'recibo' factura.pago.pk %}" class="btn btn-light">Recibo</a>
   {% if factura.estado == 'pendiente' %}
   <form method="post" action="{% url 'contingencia_enviar' %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ factura.pk }}"><button class="btn btn-warning"><i class="bi bi-cloud-upload"></i> Enviar al SIN</button></form>

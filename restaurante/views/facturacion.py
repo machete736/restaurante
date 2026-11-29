@@ -49,9 +49,10 @@ def facturar(request, pago, cliente, usuario=None):
 
 
 def destino_tras_cobro(pago, factura, volver=''):
-    if factura:
-        return f"{reverse('factura', args=[factura.pk])}?imprimir=1{volver}"
-    return f"{reverse('recibo', args=[pago.pk])}?imprimir=1{volver}"
+    """Recibo (o factura) del cobro. Solo el QR se imprime solo: en efectivo/tarjeta la cajera pulsa Imprimir."""
+    url = reverse('factura', args=[factura.pk]) if factura else reverse('recibo', args=[pago.pk])
+    query = ('imprimir=1' if pago.metodo == 'qr' else '') + volver
+    return f"{url}?{query.lstrip('&')}" if query else url
 
 
 @solo_admin

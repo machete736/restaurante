@@ -57,6 +57,7 @@
     }
     @media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }
     /* Grupos desplegables del menú */
+    .lateral #menu-nav > * { flex-shrink: 0; }
     .lateral .grupo-titulo { width: 100%; background: none; border: 0; text-align: left; }
     .lateral .grupo-titulo .flecha { margin-left: auto; font-size: .8rem; width: auto; transition: transform .2s; }
     .lateral .grupo.abierto > .grupo-titulo .flecha { transform: rotate(180deg); }
@@ -146,7 +147,7 @@
         </a>
         <button type="button" class="btn-close btn-close-white d-md-none" data-bs-dismiss="offcanvas" data-bs-target="#menu" aria-label="Cerrar menú"></button>
       </div>
-      <nav class="nav flex-column px-2 flex-grow-1 overflow-auto pb-3" id="menu-nav">
+      <nav class="nav flex-column flex-nowrap px-2 flex-grow-1 overflow-y-auto overflow-x-hidden pb-3" id="menu-nav">
         {% if user.is_superuser %}
         <div class="grupo {% if menu_grupo == 'plataforma' %}abierto{% endif %}" data-grupo="plataforma">
           <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'plataforma' %}true{% else %}false{% endif %}" aria-controls="g-plataforma"><i class="bi bi-stars"></i><span class="etiqueta">Plataforma</span><i class="bi bi-chevron-down flecha"></i></button>
@@ -192,7 +193,7 @@
           <button class="nav-link grupo-titulo" type="button" aria-expanded="{% if menu_grupo == 'stock' %}true{% else %}false{% endif %}" aria-controls="g-stock"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario y gastos</span><i class="bi bi-chevron-down flecha"></i></button>
           <div class="sub" id="g-stock">
           {% if plan_suc.inventario %}
-          <a class="nav-link {% if url == 'inventario' or url == 'insumo_nuevo' or url == 'insumo_editar' or url == 'kardex' %}active{% endif %}" href="{% url 'inventario' %}" title="Inventario"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario</span></a>
+          <a class="nav-link {% if url == 'inventario' or url == 'insumo_nuevo' or url == 'insumo_editar' or url == 'kardex' or url == 'inventario_compra' or url == 'inventario_conteo' or url == 'lista_compras' %}active{% endif %}" href="{% url 'inventario' %}" title="Inventario"><i class="bi bi-box-seam"></i><span class="etiqueta">Inventario</span></a>
           {% endif %}
           <a class="nav-link {% if url == 'egresos' %}active{% endif %}" href="{% url 'egresos' %}" title="Egresos"><i class="bi bi-wallet2"></i><span class="etiqueta">Egresos</span></a>
           </div>

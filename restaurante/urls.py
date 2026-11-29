@@ -65,6 +65,9 @@ urlpatterns = [
 
     # Inventario y recetas
     path('inventario/', inventario.inventario, name='inventario'),
+    path('inventario/compra/', inventario.compra, name='inventario_compra'),
+    path('inventario/conteo/', inventario.conteo, name='inventario_conteo'),
+    path('inventario/lista-de-compras/', inventario.lista_compras, name='lista_compras'),
     path('inventario/insumos/nuevo/', inventario.insumo_form, name='insumo_nuevo'),
     path('inventario/insumos/<int:pk>/', inventario.insumo_form, name='insumo_editar'),
     path('inventario/insumos/<int:pk>/kardex/', inventario.kardex, name='kardex'),

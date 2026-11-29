@@ -16,11 +16,14 @@
 {% block contenido %}
 <div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
   <div class="me-auto"><h1>Inventario</h1><p>Stock de insumos de esta sucursal. Las ventas descuentan solas según la receta de cada plato.</p></div>
-  {% if 'Administrador' in roles %}<a href="{% url 'insumo_nuevo' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo insumo</a>{% endif %}
+  <a href="{% url 'lista_compras' %}" class="btn btn-light border"><i class="bi bi-list-check"></i> Lista de compras{% if n_comprar %} <span class="badge text-bg-warning">{{ n_comprar }}</span>{% endif %}</a>
+  <a href="{% url 'inventario_conteo' %}" class="btn btn-light border"><i class="bi bi-clipboard-check"></i> Conteo físico</a>
+  <a href="{% url 'inventario_compra' %}" class="btn btn-primary"><i class="bi bi-cart-plus"></i> Registrar compra</a>
+  {% if 'Administrador' in roles %}<a href="{% url 'insumo_nuevo' %}" class="btn btn-outline-dark"><i class="bi bi-plus-lg"></i> Nuevo insumo</a>{% endif %}
 </div>
 
 <div class="row g-3 mb-3">
-  <div class="col-6 col-xl-3"><div class="card kpi p-3"><div class="small text-secondary">Insumos</div><div class="valor">{{ insumos|length }}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="card kpi p-3"><div class="small text-secondary">Insumos</div><div class="valor">{{ n_insumos }}</div></div></div>
   <div class="col-6 col-xl-3"><a href="?ver=bajo" class="card kpi p-3 text-decoration-none text-body"><div class="small text-secondary">Stock bajo</div><div class="valor {% if n_bajo %}text-warning{% endif %}">{{ n_bajo }}</div></a></div>
   <div class="col-6 col-xl-3"><a href="?ver=agotado" class="card kpi p-3 text-decoration-none text-body"><div class="small text-secondary">Agotados</div><div class="valor {% if n_agotado %}text-danger{% endif %}">{{ n_agotado }}</div></a></div>
   <div class="col-6 col-xl-3"><div class="card kpi p-3"><div class="small text-secondary">Valor del inventario</div><div class="valor">{{ conf.moneda }} {{ valor|floatformat:2 }}</div></div></div>
@@ -44,10 +47,10 @@
             <span class="chip-est est-{{ i.ex.estado }}">{% if i.ex.estado == 'ok' %}OK{% elif i.ex.estado == 'bajo' %}Bajo{% else %}Agotado{% endif %}</span></div>
           <div class="small text-secondary">mín. {{ i.ex.minimo|floatformat:"-3" }} {{ i.unidad }} · {{ conf.moneda }} {{ i.costo|floatformat:2 }}/{{ i.unidad }}
             · <a href="{% url 'kardex' i.pk %}">kárdex</a>{% if 'Administrador' in roles %} · <a href="{% url 'insumo_editar' i.pk %}">editar</a>{% endif %}
-            · <a href="?tipo=compra&insumo={{ i.pk }}#movimiento">+ entrada</a></div>
+            · <a href="{% url 'inventario_compra' %}?insumo={{ i.pk }}">+ compra</a></div>
         </div>
-        <div class="stock {% if i.ex.cantidad < 0 %}text-danger{% endif %}">{{ i.ex.cantidad|floatformat:"-3" }} <span class="small fw-normal text-secondary">{{ i.unidad }}</span></div>
-        <div class="medidor" aria-hidden="true"><span class="est-{{ i.ex.estado }}" style="width: {% if i.ex.estado == 'agotado' %}4{% elif i.ex.estado == 'bajo' %}25{% else %}100{% endif %}%"></span></div>
+        <div class="stock {% if i.ex.estado == 'agotado' %}text-danger{% endif %}">{{ i.ex.cantidad|floatformat:"-3" }} <span class="small fw-normal text-secondary">{{ i.unidad }}</span></div>
+        <div class="medidor" aria-hidden="true"><span class="est-{{ i.ex.estado }}" style="width: {{ i.pct }}%"></span></div>
       </div>
       {% empty %}
       <div class="p-4 text-center text-secondary">
@@ -58,9 +61,21 @@
   </div>
 
   <div class="col-lg-5 d-flex flex-column gap-3">
+    {% if porciones %}
+    <div class="card p-3">
+      <h2 class="h6 fw-bold mb-1"><i class="bi bi-hourglass-split"></i> Platos que se acaban pronto</h2>
+      <p class="small text-secondary mb-2">Porciones que alcanzan con el stock de hoy, según su receta.</p>
+      {% for plato, n in porciones %}
+      <div class="d-flex justify-content-between small py-1 {% if not forloop.last %}border-bottom{% endif %}">
+        <span class="text-truncate">{{ plato.nombre }}</span>
+        <span class="fw-semibold text-nowrap {% if n == 0 %}text-danger{% elif n <= 3 %}text-warning{% endif %}">{% if n == 0 %}Sin stock{% else %}{{ n }} porc.{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
     <form method="post" class="card p-3" id="movimiento" novalidate>
       {% csrf_token %}
-      <h2 class="h6 fw-bold mb-3"><i class="bi bi-arrow-left-right"></i> Registrar movimiento</h2>
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-arrow-left-right"></i> Movimiento rápido <span class="fw-normal text-secondary small">(merma, ajuste o una sola entrada)</span></h2>
       {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
       {% include '_campo.html' with campo=form.tipo %}
       {% include '_campo.html' with campo=form.insumo %}

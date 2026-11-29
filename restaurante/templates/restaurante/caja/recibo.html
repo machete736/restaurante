@@ -21,7 +21,7 @@
 {% block contenido %}
 <div class="d-flex justify-content-center gap-2 mb-3 d-print-none">
   <a href="{% url volver %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> {% if volver == 'venta' %}Venta rápida{% else %}Caja{% endif %}</a>
-  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+  <button class="btn btn-primary px-4" onclick="window.print()" {% if not imprimir %}autofocus{% endif %}><i class="bi bi-printer"></i> Imprimir <kbd class="ms-1 d-none d-md-inline">Enter</kbd></button>
   {% if factura %}<a href="{% url 'factura' factura.pk %}" class="btn btn-outline-dark"><i class="bi bi-receipt-cutoff"></i> Factura N° {{ factura.numero }}</a>{% endif %}
 </div>
 {% if fac_form %}
@@ -96,7 +96,7 @@
 {% block scripts %}
 {% if imprimir %}
 <script>
-  // Se imprime solo al cobrar y, al terminar, vuelve a Caja.
+  // Cobro por QR: se imprime solo y, al terminar, vuelve a Caja (en efectivo se imprime con el botón).
   window.addEventListener('afterprint', () => location.href = "{% url volver %}");
   window.addEventListener('load', () => setTimeout(() => window.print(), 300));
 </script>

@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block titulo %}Registrar compra{% endblock %}
+{% block titulo_barra %}Inventario · Compra{% endblock %}
+{% block estilos %}
+<style>
+  .fila-compra { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(5.5rem, 1fr) minmax(5.5rem, 1fr) 6rem 2.2rem; gap: .5rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--borde); }
+  .fila-compra .subtotal { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .cabecera-compra { font-size: .78rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--borde); }
+  @media (max-width: 575.98px) {
+    .fila-compra { grid-template-columns: 1fr 1fr 2.2rem; }
+    .fila-compra .col-insumo { grid-column: 1 / -1; }
+    .fila-compra .subtotal { grid-column: 1 / 3; text-align: left; font-size: .85rem; }
+    .cabecera-compra { display: none !important; }
+  }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1>Registrar compra</h1><p>Todo lo que llegó en una sola compra o factura del proveedor. El stock sube y el costo de cada insumo se actualiza.</p></div>
+  <a href="{% url 'inventario' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Inventario</a>
+</div>
+
+{% for e in errores %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card p-3">
+        <div class="fila-compra cabecera-compra d-grid pt-0"><span>Insumo</span><span>Cantidad</span><span>Costo unit. ({{ conf.moneda }})</span><span class="text-end">Subtotal</span><span></span></div>
+        <div id="filas">
+          {% for insumo_id, cantidad, costo in filas %}
+          <div class="fila-compra">
+            <div class="col-insumo">
+              <select name="insumo" class="form-select insumo" aria-label="Insumo">
+                <option value="">Elige un insumo</option>
+                {% for i in insumos %}<option value="{{ i.pk }}" data-unidad="{{ i.unidad }}" data-costo="{{ i.costo|stringformat:'s' }}" {% if i.pk == insumo_id %}selected{% endif %}>{{ i.nombre }} ({{ i.unidad }})</option>{% endfor %}
+              </select>
+            </div>
+            <div class="input-group"><input name="cantidad" class="form-control cantidad" inputmode="decimal" autocomplete="off" value="{{ cantidad }}" placeholder="0" aria-label="Cantidad"><span class="input-group-text unidad">–</span></div>
+            <input name="costo" class="form-control costo" inputmode="decimal" autocomplete="off" value="{{ costo }}" placeholder="0,00" aria-label="Costo por unidad">
+            <div class="subtotal">0,00</div>
+            <button type="button" class="btn btn-sm btn-light quitar" aria-label="Quitar fila"><i class="bi bi-x-lg"></i></button>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 pt-3">
+          <button type="button" class="btn btn-outline-dark btn-sm" id="agregar"><i class="bi bi-plus-lg"></i> Agregar insumo</button>
+          <div class="ms-auto fs-5 fw-bold">Total {{ conf.moneda }} <span id="total">0,00</span></div>
+        </div>
+        {% if not insumos %}<div class="alert alert-info mt-3 mb-0">No hay insumos todavía. {% if 'Administrador' in roles %}<a href="{% url 'insumo_nuevo' %}">Crea el primero</a>.{% endif %}</div>{% endif %}
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card p-3">
+        <div class="mb-3"><label class="form-label" for="proveedor">Proveedor</label><input class="form-control" id="proveedor" name="proveedor" maxlength="100" value="{{ proveedor }}" placeholder="Ej. Mercado Rodríguez"></div>
+        <div class="mb-3"><label class="form-label" for="comprobante">N° de factura o recibo</label><input class="form-control" id="comprobante" name="comprobante" maxlength="40" value="{{ comprobante }}"></div>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" role="switch" id="egreso" name="egreso" {% if egreso %}checked{% endif %}>
+          <label class="form-check-label" for="egreso">Anotar el gasto en Egresos</label>
+        </div>
+        <div id="campo-metodo" class="mb-3">
+          <label class="form-label" for="metodo">Cómo se pagó</label>
+          <select class="form-select" id="metodo" name="metodo">
+            {% for v, t in metodos %}<option value="{{ v }}" {% if v == metodo %}selected{% endif %}>{{ t }}</option>{% endfor %}
+          </select>
+          {% if not turno %}<div class="form-text text-warning">La caja está cerrada: con "Efectivo de la caja" no se podrá registrar.</div>{% endif %}
+        </div>
+        <button class="btn btn-primary btn-lg w-100"><i class="bi bi-check2-circle"></i> Registrar compra</button>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  (() => {
+    const filas = document.getElementById('filas'), molde = filas.firstElementChild.cloneNode(true);
+    const num = v => parseFloat(String(v).replace(',', '.')) || 0;
+    const dinero = n => n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const calcular = () => {
+      let total = 0;
+      filas.querySelectorAll('.fila-compra').forEach(f => {
+        const op = f.querySelector('.insumo').selectedOptions[0];
+        f.querySelector('.unidad').textContent = op && op.value ? op.dataset.unidad : '–';
+        const sub = num(f.querySelector('.cantidad').value) * num(f.querySelector('.costo').value);
+        f.querySelector('.subtotal').textContent = dinero(sub);
+        total += sub;
+      });
+      document.getElementById('total').textContent = dinero(total);
+    };
+    filas.addEventListener('input', calcular);
+    filas.addEventListener('change', e => {
+      // Al elegir el insumo se propone su último costo.
+      if (e.target.matches('.insumo')) {
+        const costo = e.target.closest('.fila-compra').querySelector('.costo'), op = e.target.selectedOptions[0];
+        if (!costo.value && op.value && num(op.dataset.costo)) costo.value = op.dataset.costo.replace('.', ',');
+        calcular();
+      }
+    });
+    filas.addEventListener('click', e => {
+      const b = e.target.closest('.quitar');
+      if (!b) return;
+      if (filas.children.length > 1) b.closest('.fila-compra').remove();
+      else b.closest('.fila-compra').querySelectorAll('input, select').forEach(x => x.value = '');
+      calcular();
+    });
+    document.getElementById('agregar').addEventListener('click', () => {
+      const f = molde.cloneNode(true);
+      f.querySelectorAll('input, select').forEach(x => x.value = '');
+      filas.append(f);
+      f.querySelector('select').focus();
+      calcular();
+    });
+    const egreso = document.getElementById('egreso'), metodo = document.getElementById('campo-metodo');
+    const ver = () => metodo.classList.toggle('d-none', !egreso.checked);
+    egreso.addEventListener('change', ver); ver(); calcular();
+  })();
+</script>
+{% endblock %}

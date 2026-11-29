@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block titulo %}Conteo físico{% endblock %}
+{% block titulo_barra %}Inventario · Conteo{% endblock %}
+{% block estilos %}
+<style>
+  .fila-conteo { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 9rem 6rem; gap: .75rem; align-items: center; padding: .55rem 1rem; border-bottom: 1px solid var(--borde); }
+  .fila-conteo:last-child { border-bottom: 0; }
+  .fila-conteo .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .fila-conteo.cambia { background: color-mix(in srgb, var(--marca) 7%, transparent); }
+  .cabecera-conteo { font-size: .78rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .04em; }
+  @media (max-width: 575.98px) {
+    .fila-conteo { grid-template-columns: minmax(0, 1fr) 7.5rem; }
+    .fila-conteo .sistema, .fila-conteo .dif { font-size: .8rem; text-align: left; }
+    .cabecera-conteo { display: none !important; }
+  }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1>Conteo físico</h1><p>Cuenta lo que hay en la cocina y el almacén y escríbelo. Lo que dejes vacío no se cambia; lo contado queda como el stock real.</p></div>
+  <a href="{% url 'inventario' %}" class="btn btn-light"><i class="bi bi-arrow-left"></i> Inventario</a>
+  <button type="button" class="btn btn-outline-dark" onclick="window.print()"><i class="bi bi-printer"></i> Hoja para contar</button>
+</div>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="card mb-3">
+    <div class="p-3 border-bottom d-print-none"><input type="search" id="buscar" class="form-control form-control-sm" style="max-width: 16rem" placeholder="Buscar insumo..." aria-label="Buscar insumo"></div>
+    <div class="fila-conteo cabecera-conteo d-grid"><span>Insumo</span><span class="num">En sistema</span><span>Contado</span><span class="num">Diferencia</span></div>
+    {% for i in insumos %}
+    <div class="fila-conteo item" data-buscar="{{ i.nombre|lower }}" data-sistema="{{ i.ex.cantidad|stringformat:'s' }}">
+      <label class="fw-semibold text-truncate mb-0" for="c{{ i.pk }}">{{ i.nombre }}</label>
+      <div class="num sistema text-secondary">{{ i.ex.cantidad|floatformat:"-3" }} {{ i.unidad }}</div>
+      <div class="input-group input-group-sm"><input class="form-control contado" id="c{{ i.pk }}" name="c{{ i.pk }}" inputmode="decimal" autocomplete="off" value="{{ i.contado }}"><span class="input-group-text">{{ i.unidad }}</span></div>
+      <div class="num dif small"></div>
+    </div>
+    {% empty %}
+    <div class="p-4 text-center text-secondary">Aún no hay insumos.</div>
+    {% endfor %}
+  </div>
+  {% if insumos %}
+  <div class="card p-3 d-print-none">
+    <div class="row g-2 align-items-end">
+      <div class="col-md"><label class="form-label" for="nota">Nota (opcional)</label><input class="form-control" id="nota" name="nota" maxlength="100" placeholder="Ej. Conteo de cierre de mes"></div>
+      <div class="col-md-auto"><button class="btn btn-primary btn-lg w-100"><i class="bi bi-clipboard-check"></i> Guardar conteo <span class="badge text-bg-light ms-1" id="n-cambios">0</span></button></div>
+    </div>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  (() => {
+    const num = v => parseFloat(String(v).replace(',', '.'));
+    const pintar = f => {
+      const v = f.querySelector('.contado').value.trim(), dif = f.querySelector('.dif');
+      const d = v === '' ? NaN : num(v) - num(f.dataset.sistema);
+      f.classList.toggle('cambia', !isNaN(d) && Math.abs(d) > 0.0005);
+      dif.textContent = isNaN(d) ? '' : (d > 0 ? '+' : '') + d.toLocaleString('es-BO', { maximumFractionDigits: 3 });
+      dif.className = 'num dif small ' + (isNaN(d) || !d ? 'text-secondary' : d < 0 ? 'text-danger' : 'text-success');
+    };
+    const contar = () => document.getElementById('n-cambios') && (document.getElementById('n-cambios').textContent = document.querySelectorAll('.fila-conteo.cambia').length);
+    document.querySelectorAll('.fila-conteo.item').forEach(f => { pintar(f); f.querySelector('.contado').addEventListener('input', () => { pintar(f); contar(); }); });
+    contar();
+    document.getElementById('buscar')?.addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.item').forEach(el => el.hidden = q && !el.dataset.buscar.includes(q));
+    });
+  })();
+</script>
+{% endblock %}

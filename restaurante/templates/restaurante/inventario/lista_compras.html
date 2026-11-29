@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block titulo %}Lista de compras{% endblock %}
+{% block titulo_barra %}Inventario · Lista de compras{% endblock %}
+{% block estilos %}
+<style>
+  .lista td, .lista th { font-variant-numeric: tabular-nums; }
+  @media print {
+    body { background: #fff; }
+    .card { border: 0 !important; box-shadow: none !important; }
+  }
+</style>
+{% endblock %}
+{% block contenido %}
+<div class="encabezado d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1>Lista de compras</h1><p>Insumos que llegaron a su stock mínimo. Se sugiere comprar hasta tener el doble del mínimo.</p></div>
+  <a href="{% url 'inventario' %}" class="btn btn-light d-print-none"><i class="bi bi-arrow-left"></i> Inventario</a>
+  {% if filas %}
+  <button type="button" class="btn btn-outline-dark d-print-none" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+  <a href="{% url 'inventario_compra' %}?lista=1" class="btn btn-primary d-print-none"><i class="bi bi-cart-check"></i> Ya compré esto</a>
+  {% endif %}
+</div>
+
+<div class="card">
+  {% if filas %}
+  <div class="table-responsive">
+    <table class="table lista align-middle mb-0">
+      <thead><tr><th>Insumo</th><th class="text-end">Hay</th><th class="text-end">Mínimo</th><th class="text-end">Comprar</th><th class="text-end">Costo aprox.</th></tr></thead>
+      <tbody>
+        {% for i, sugerido, costo in filas %}
+        <tr>
+          <td class="fw-semibold">{{ i.nombre }} {% if i.ex.estado == 'agotado' %}<span class="badge text-bg-danger">Agotado</span>{% endif %}</td>
+          <td class="text-end">{{ i.ex.cantidad|floatformat:"-3" }} {{ i.unidad }}</td>
+          <td class="text-end text-secondary">{{ i.ex.minimo|floatformat:"-3" }} {{ i.unidad }}</td>
+          <td class="text-end fw-bold">{{ sugerido|floatformat:"-3" }} {{ i.unidad }}</td>
+          <td class="text-end">{% if costo %}{{ costo|floatformat:2 }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr class="fw-bold"><td colspan="4" class="text-end">Total aproximado {{ conf.moneda }}</td><td class="text-end">{{ total|floatformat:2 }}</td></tr></tfoot>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-secondary"><i class="bi bi-check2-circle fs-2 d-block mb-2 text-success"></i>Nada que comprar: todos los insumos están sobre su mínimo.</div>
+  {% endif %}
+</div>
+{% if sin_minimo %}
+<p class="small text-secondary mt-3 d-print-none"><i class="bi bi-info-circle"></i> {{ sin_minimo }} insumo(s) no tienen stock mínimo y nunca aparecen aquí.{% if 'Administrador' in roles %} Pónselo al editar cada insumo.{% endif %}</p>
+{% endif %}
+{% endblock %}

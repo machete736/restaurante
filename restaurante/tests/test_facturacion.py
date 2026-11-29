@@ -112,7 +112,7 @@ class PracticaTests(FacturacionBase):
     def test_cobrar_con_factura_de_practica(self):
         pedido, r = self.cobrar()
         f = Factura.objects.get()
-        self.assertRedirects(r, reverse('factura', args=[f.pk]) + '?imprimir=1', fetch_redirect_response=False)
+        self.assertRedirects(r, reverse('factura', args=[f.pk]), fetch_redirect_response=False)
         self.assertEqual((f.numero, f.estado, f.razon_social, f.numero_documento, f.monto), (1, 'practica', 'JUAN PEREZ', '7654321', Decimal('65.00')))
         self.assertIn('<nitEmisor>1020304050</nitEmisor>', f.xml)
         self.assertIn('<codigoProductoSin>63311</codigoProductoSin>', f.xml)
@@ -125,7 +125,7 @@ class PracticaTests(FacturacionBase):
     def test_sin_pedir_factura_sale_el_recibo(self):
         pedido, r = self.cobrar(factura=False)
         self.assertFalse(Factura.objects.exists())
-        self.assertRedirects(r, reverse('recibo', args=[pedido.pagos.get().pk]) + '?imprimir=1', fetch_redirect_response=False)
+        self.assertRedirects(r, reverse('recibo', args=[pedido.pagos.get().pk]), fetch_redirect_response=False)
 
     def test_sin_datos_del_cliente_es_s_n(self):
         self.cobrar(**{'fac-numero_documento': '', 'fac-razon_social': ''})

@@ -198,3 +198,69 @@ class StockPorSucursalTests(InventarioBase):
         r = self.client.post(reverse('inventario'), {'tipo': 'compra', 'insumo': ajeno.pk, 'cantidad': '5'})
         self.assertIn('insumo', r.context['form'].errors)
         self.assertNotIn(ajeno, list(self.client.get(reverse('receta', args=[self.lomo.pk])).context['form'].fields['insumo'].queryset))
+
+
+class CompraConteoListaTests(InventarioBase):
+    def setUp(self):
+        super().setUp()
+        self.usuario('Caja')
+        from ..models import Turno
+        Turno.objects.update(monto_inicial=D('500'))
+
+    def compra(self, filas, **extra):
+        datos = {'insumo': [], 'cantidad': [], 'costo': [], **extra}
+        for i, c, p in filas:
+            datos['insumo'].append(i)
+            datos['cantidad'].append(c)
+            datos['costo'].append(p)
+        return self.client.post(reverse('inventario_compra'), datos)
+
+    def test_compra_de_varios_insumos_y_gasto_en_egresos(self):
+        from ..models import Egreso
+        r = self.compra([(self.carne.pk, '2,5', '62'), (self.huevo.pk, '30', '1,10'), ('', '', '')],
+                        proveedor='Mercado', comprobante='123', egreso='on', metodo='caja')
+        self.assertRedirects(r, reverse('inventario'))
+        self.assertEqual((stock(self.carne), stock(self.huevo)), (D('2.5'), D('30')))
+        self.carne.refresh_from_db()
+        self.assertEqual(self.carne.costo, D('62'))
+        e = Egreso.objects.get()
+        self.assertEqual((e.monto, e.categoria, e.proveedor, e.comprobante), (D('188.00'), 'insumos', 'Mercado', '123'))
+        self.assertIsNotNone(e.turno)
+        self.assertEqual(Movimiento.objects.filter(tipo='compra').first().nota, 'Compra · Mercado · N° 123')
+
+    def test_compra_sin_egreso_y_errores_no_mueven_nada(self):
+        from ..models import Egreso
+        r = self.compra([(self.carne.pk, '0', '60'), (self.huevo.pk, '10', '')])
+        self.assertContains(r, 'la cantidad debe ser mayor a 0')
+        self.assertEqual(stock(self.huevo), D('0'))
+        r = self.compra([(self.carne.pk, '1', '9999')], egreso='on', metodo='caja')
+        self.assertContains(r, 'En la caja solo hay 500.00')
+        self.assertEqual(stock(self.carne), D('0'))
+        self.compra([(self.huevo.pk, '10', '')])
+        self.assertEqual(stock(self.huevo), D('10'))
+        self.assertFalse(Egreso.objects.exists())
+
+    def test_conteo_de_todo_ajusta_solo_lo_escrito(self):
+        self.comprar(self.carne, '5')
+        self.comprar(self.huevo, '10')
+        r = self.client.post(reverse('inventario_conteo'), {f'c{self.carne.pk}': '4,5', f'c{self.huevo.pk}': ''})
+        self.assertRedirects(r, reverse('inventario'))
+        self.assertEqual((stock(self.carne), stock(self.huevo)), (D('4.5'), D('10')))
+        r = self.client.post(reverse('inventario_conteo'), {f'c{self.carne.pk}': 'abc'})
+        self.assertContains(r, 'Revisa las cantidades de: Carne')
+
+    def test_lista_de_compras_sugiere_hasta_el_doble_del_minimo(self):
+        self.comprar(self.carne, '1')
+        Existencia.objects.filter(insumo=self.carne).update(minimo=D('3'))
+        r = self.client.get(reverse('lista_compras'))
+        self.assertContains(r, 'Carne')
+        self.assertEqual(r.context['filas'][0][1], D('5'))
+        self.assertEqual(r.context['total'], D('300.00'))
+        r = self.client.get(reverse('inventario_compra') + '?lista=1')
+        self.assertEqual(r.context['filas'], [(self.carne.pk, '5', '60')])
+
+    def test_platos_que_se_acaban_pronto(self):
+        self.comprar(self.carne, '1')
+        self.comprar(self.huevo, '3')
+        r = self.client.get(reverse('inventario'))
+        self.assertIn((self.lomo, 3), r.context['porciones'])
