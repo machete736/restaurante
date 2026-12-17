@@ -33,6 +33,16 @@
           {% for e in form.logo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
           {% if conf.logo %}<button class="btn btn-link btn-sm text-danger w-100" name="quitar_logo" value="1">Quitar logo</button>{% endif %}
         </div>
+        {% if conf.pk %}{% load restaurante %}{% with ic=conf|iconos_pwa %}
+        <div class="w-100">
+          <div class="form-text mb-1">Íconos que se arman solos con el logo{% if not conf.logo %} (sin logo: un plato con el color principal){% endif %}:</div>
+          <div class="d-flex align-items-end flex-wrap gap-3">
+            <figure class="text-center mb-0"><img src="{{ ic.favicon_32x32 }}" width="32" height="32" alt=""><figcaption class="small text-secondary">PC</figcaption></figure>
+            <figure class="text-center mb-0"><img src="{{ ic.icon_192 }}" width="64" height="64" alt="" class="rounded-4 bg-body-secondary"><figcaption class="small text-secondary">Android</figcaption></figure>
+            <figure class="text-center mb-0"><img src="{{ ic.apple_touch_icon }}" width="64" height="64" alt="" class="rounded-4"><figcaption class="small text-secondary">iPhone</figcaption></figure>
+            <figure class="text-center mb-0"><img src="{{ ic.icon_512 }}" width="96" height="96" alt="" class="rounded-3 bg-body-secondary"><figcaption class="small text-secondary">Tableta</figcaption></figure>
+          </div>
+        </div>{% endwith %}{% endif %}
         <div class="flex-grow-1">
           {% include '_campo.html' with campo=form.nombre %}
           <div class="row">

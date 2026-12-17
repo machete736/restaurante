@@ -4,7 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="{{ conf.color_lateral }}">
-  {% if conf.logo %}<link rel="icon" href="{{ conf.logo.url }}">{% endif %}
+  {% load restaurante %}{% with ic=conf|iconos_pwa %}{# íconos de la sucursal, de su logo: ver restaurante/iconos.py #}
+  <link rel="manifest" href="{{ ic.manifiesto }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ ic.favicon_32x32 }}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ ic.favicon_16x16 }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ ic.icon_192 }}">
+  <link rel="shortcut icon" href="{{ ic.favicon }}">
+  <link rel="apple-touch-icon" href="{{ ic.apple_touch_icon }}">{% endwith %}
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ conf.nombre }}">
   <title>{% block titulo %}{% endblock %} · {{ conf.nombre }}</title>
   {# Recordar si el menú lateral estaba plegado, antes de pintar (evita parpadeo). #}
   <script>try { if (localStorage.getItem('menu-mini') === '1') document.documentElement.classList.add('menu-mini'); } catch {}</script>

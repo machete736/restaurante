@@ -28,3 +28,13 @@ def aviso_whatsapp(context, telefono, tipo):
     conf = context['conf']
     url = whatsapp(telefono, conf.codigo_pais)
     return f'{url}?text={quote(AVISOS[tipo].format(nombre=conf.nombre))}' if url else ''
+
+
+@register.filter
+def iconos_pwa(conf):
+    """Rutas de los íconos (PC, celular, tableta) y del manifiesto de la sucursal de `conf`."""
+    from ..iconos import links
+    from ..models import Configuracion
+    if not isinstance(conf, Configuracion):  # una pantalla que use `conf` para otra cosa
+        conf = Configuracion.actual()
+    return links(conf)
