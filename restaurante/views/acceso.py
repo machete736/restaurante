@@ -8,6 +8,7 @@ from django.contrib.auth.views import LoginView
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from .. import intentos
 from ..middleware import SESION
 from ..models import Configuracion, Empresa, sucursales_de
 
@@ -16,6 +17,22 @@ class IngresoForm(AuthenticationForm):
     """Login que rechaza empresas suspendidas y, en /<slug>/, usuarios de otra empresa."""
 
     empresa = None
+
+    def clean(self):
+        # Freno contra quien prueba contraseñas (ver intentos.py).
+        usuario = self.data.get('username', '')
+        if self.request is not None and intentos.bloqueado(self.request, usuario):
+            raise forms.ValidationError(f'Demasiados intentos fallidos. Espera {intentos.MINUTOS} minutos y vuelve a probar.',
+                                        code='bloqueado')
+        try:
+            datos = super().clean()
+        except forms.ValidationError:
+            if self.request is not None:
+                intentos.fallo(self.request, usuario)
+            raise
+        if self.request is not None:
+            intentos.acierto(self.request, usuario)
+        return datos
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)

@@ -11,7 +11,10 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
+
+import dj_database_url
 
 from django.contrib.messages import constants as message_constants
 from decouple import config
@@ -24,16 +27,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-# En producción definir DJANGO_SECRET_KEY; el valor por defecto solo sirve para desarrollo.
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-_3+)j=*xk_#99bcfs#u%ou4om89=)k7*!dfl@v_k5)6pdoen$u')
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
-# Ej.: DJANGO_ALLOWED_HOSTS=192.168.1.50,localhost
-#ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h]
-# Permite acceder desde cualquier IP/host en entorno de pruebas
-ALLOWED_HOSTS = ['192.168.1.7', 'localhost', '127.0.0.1', '*']
+# En producción (Railway) DJANGO_SECRET_KEY es obligatoria; el valor por defecto solo sirve para desarrollo.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or (
+    'django-insecure-_3+)j=*xk_#99bcfs#u%ou4om89=)k7*!dfl@v_k5)6pdoen$u' if DEBUG else None)
+if not SECRET_KEY:
+    raise RuntimeError('Falta la variable DJANGO_SECRET_KEY.')
+
+# En producción: DJANGO_ALLOWED_HOSTS=mi-restaurante.up.railway.app (separados por coma).
+# Sin la variable (en la laptop) se acepta cualquier dirección, para probar desde el celular en la red local.
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()] or [
+    '192.168.1.7', 'localhost', '127.0.0.1', '*']
 
 # Application definition
 
@@ -49,6 +55,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # estilos y JS en producción (Railway)
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -92,6 +99,9 @@ DATABASES = {
         'PORT': config('DB_PORT', default='5432'),
     }
 }
+# En Railway la base llega como DATABASE_URL (en la laptop se usan las DB_* de arriba).
+if config('DATABASE_URL', default=''):
+    DATABASES['default'] = dj_database_url.config(conn_max_age=600, ssl_require=not DEBUG)
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
@@ -130,9 +140,15 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'  # destino de collectstatic en el servidor
 
-# Fotos de los platos subidas desde el admin
+# Logos y fotos de los platos. En Railway MEDIA_ROOT es un volumen, para que no se borren al desplegar.
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+if DEBUG or 'test' in sys.argv:  # en la laptop y en las pruebas no se corre collectstatic
+    STORAGES['staticfiles'] = {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}
 
 
 # Email
@@ -163,11 +179,12 @@ CSRF_TRUSTED_ORIGINS = [
     'http://192.168.1.21:8000',
     'http://localhost:8000',
     'http://127.0.0.1:8000',
-]
+] + [o.strip() for o in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # el navegador ya no intenta entrar por http
     # El sistema no envía correos (sin "olvidé mi contraseña"; la resetea el administrador).
     SILENCED_SYSTEM_CHECKS = ['mail.E001']
